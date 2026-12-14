@@ -20,6 +20,7 @@ def main():
     common.add_argument("--output", type=Path, default=Path("runs"))
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("probe", parents=[common], help="T01 组播预检")
+    commands.add_parser("batch", parents=[common], help="串行执行 E1、E2 共 214 场")
     web = commands.add_parser("serve", parents=[common], help="本地控制台")
     web.add_argument("--http-port", type=int, default=8080)
     web.add_argument("--open", action="store_true", help="自动打开浏览器")
@@ -44,7 +45,11 @@ def main():
                 parser.error("请选择 1–65535 内不同于控制通道的网页端口")
             serve(net, args.output, args.http_port, args.open)
             return 0
-        if args.command == "probe":
+        if args.command == "batch":
+            from .experiments import run_batch
+
+            result = run_batch(args.output, net)
+        elif args.command == "probe":
             result = probe(net, args.output)
         else:
             session = trial(

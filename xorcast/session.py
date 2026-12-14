@@ -174,6 +174,7 @@ class Session:
         strategy="baseline",
         receivers=None,
         pair_id=None,
+        previews=True,
     ):
         net = net or Network()
         timing = timing or Timing()
@@ -192,6 +193,7 @@ class Session:
             "image": image,
             "strategy": strategy,
             "pair_id": pair_id,
+            "previews": previews,
             "scenario": scenario,
             "k": k if scenario == "overlap" else None,
             "seed": seed,
@@ -238,7 +240,7 @@ class Session:
             if time.monotonic() >= deadline:
                 raise TimeoutError("发送端启动超时")
         for role in self.members:
-            self._start(ctx, role, receive, self.losses[role])
+            self._start(ctx, role, receive, self.losses[role], self.config["previews"])
         deadline = time.monotonic() + self.timing.prepare + self.timing.total + 3
         while any(p.is_alive() for p in self.workers.values()):
             if self.cancelled.wait(0.02):

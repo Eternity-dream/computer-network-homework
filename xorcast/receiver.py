@@ -25,9 +25,10 @@ class Loss:
 
 
 class Receiver:
-    def __init__(self, log: Log, loss: Loss):
+    def __init__(self, log: Log, loss: Loss, previews=True):
         self.log = log
         self.loss = loss
+        self.previews = previews
         self.blocks = {}
         self.last_preview = 0
 
@@ -70,13 +71,13 @@ class Receiver:
             payload = xor_blocks(payload, self.blocks[known])
         self.blocks[recovered] = payload
         self.log("restore", round=rnd, seq=seq, block=recovered, using=known)
-        if time.monotonic() - self.last_preview >= 0.08:
+        if self.previews and time.monotonic() - self.last_preview >= 0.08:
             self.preview()
 
     def report(self, rnd, expected):
-        image = self.preview(rnd)
         missing = ALL.difference(self.blocks)
-        digest = None if missing else tiles.digest(image)
+        image = self.preview(rnd) if self.previews else None
+        digest = None if missing else tiles.digest(image or tiles.assemble(self.blocks))
         check = "pending" if missing else ("ok" if digest == expected else "failed")
         return {
             "round": rnd,
@@ -117,7 +118,7 @@ def collect_round(receiver, udp, channel, rnd, timing):
             receiver.ingest(udp.recv(DATAGRAM_SIZE + 1), rnd)
 
 
-def receive(log, net, timing, loss):
+def receive(log, net, timing, loss, previews=True):
     with socket.create_connection(net.control, timeout=timing.prepare) as sock:
         control = Channel(sock, log, log.role)
         control.send("JOIN")
@@ -133,7 +134,7 @@ def receive(log, net, timing, loss):
             tiles.COUNT,
         ):
             raise ValueError("不支持的会话参数")
-        receiver = Receiver(log, loss)
+        receiver = Receiver(log, loss, previews)
         with subscriber(net) as udp:
             log(
                 "ready",
@@ -146,6 +147,8 @@ def receive(log, net, timing, loss):
             while True:
                 finish = collect_round(receiver, udp, control, rnd, timing)
                 if finish is not None:
+                    if not previews:
+                        receiver.preview()
                     log("finish", ok=finish["ok"], reason=finish["reason"])
                     return
                 control.send("REPORT", **receiver.report(rnd, meta["digest"]))

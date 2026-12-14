@@ -66,6 +66,7 @@ def prepare(stack, listener, log, channels, net, timing, digest, listening, memb
 def transfer(log, net, timing, udp, channels, blocks, digest, reports, strategy):
     batch = [(i, list(reports)) for i in range(tiles.COUNT)]
     seq = 0
+    log("timer_start")
     start = time.monotonic()
     deadline = start + timing.total
     for rnd in range(timing.max_rounds + 1):
