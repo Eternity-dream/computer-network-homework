@@ -98,7 +98,7 @@ button.icon { width: 40px; height: 40px; border-radius: var(--radius-icons); pad
   background: var(--color-mint); color: var(--color-deep-teal);
 }
 .tile-icon svg { width: 24px; height: 24px }
-.cover { width: min(100%, 192px); aspect-ratio: 1; margin: 20px auto 0 }
+.cover { width: min(100%, 128px); aspect-ratio: 1; margin: 20px auto 0 }
 .select { position: relative }
 .select svg { position: absolute; right: 16px; top: calc(50% - 10px); pointer-events: none; color: var(--color-deep-teal) }
 input:not([type=radio]), select {
@@ -184,4 +184,29 @@ body:has(dialog[open]) { overflow: hidden }
 @media (prefers-reduced-motion: reduce) {
   button, .chips label span { transition: none }
   .primary:enabled:active { transform: none }
+}
+
+#comparison :is(th, td):not(:first-child) { text-align: right }
+#comparison thead th { color: var(--color-deep-teal); font-weight: 600 }
+#comparison tbody tr:first-child td { font-size: var(--text-body-lg); font-weight: 600 }
+#reviewTools { margin-top: 16px; gap: 8px; flex-wrap: wrap }
+#switchRun .chip { margin-left: auto }
+#switchRun .chip[aria-pressed=true] { background: var(--color-mint) }
+#saving { color: var(--color-deep-teal); font-weight: 500 }
+#comparison tbody tr:last-child th { border: 0 }
+#replay { padding-inline: 8px; color: var(--color-deep-teal) }
+#archive, #player { margin-top: 16px }
+#archive button { width: 100%; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px }
+#archive button + button { border-top: var(--line); border-radius: 0 }
+#packet { text-align: center; font-size: var(--text-heading); margin-block: 24px }
+#outcome { margin-bottom: 24px }
+#outcome div { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-block: 12px; border-top: var(--line) }
+#outcome .chip { flex-shrink: 0 }
+.missed { background: rgb(243 201 139 / 20%) }
+#player button { white-space: nowrap }
+@media (max-width: 400px) {
+  header { gap: 4px }
+  #player button { padding-inline: 8px }
+  #player .row { gap: 4px }
+  #switchRun .chip { padding-inline: 8px }
 }

@@ -1,6 +1,6 @@
-# XORCast 基础版运行指南
+# XORCast 运行指南
 
-在项目根目录执行命令。首版在一台电脑上运行一个发送进程和两个接收进程，策略为去重原块重传。
+在项目根目录执行命令。单机启动一个发送进程和两个或三个接收进程。可单独运行普通重传、双块 IDNC，或在同一预设下先后运行两种策略。
 
 ## 首次启动
 
@@ -18,6 +18,10 @@ uv run --locked python -m xorcast serve --open
 
 ## 单窗口操作
 
+- 选择“成对对照”与“互补缺块”。对照完成后，点表头的策略名切换接收图像、详情和回放。每场都有独立进程和记录。只有两场均成功、图像摘要、丢弃清单和首轮反馈一致时才计算收益。
+- “补发回放”按发送顺序显示每端缺块、可用原块和实际恢复结果。可播放、暂停或逐包查看。右上角的历史记录可重开旧会话，返回后恢复当前界面。
+- 选择三个接收端，分别运行“三端冲突”和“三端互补”。在前者中，丙同时缺 0、1 号，调度器分开发送。在后者中，丙只缺 2 号，甲乙可共用一个异或包。
+
 - 选择图像、丢包场景和发包间隔，点击“开始传输”。网页默认 20 ms，选 2 ms 可与命令行默认值对齐。
 - 互补缺块时，两端各缺不同的 8 块。切换“首轮”和“当前”，观察各端缺口与补回结果。展开“缺块记录”可查看每轮反馈，展开“补发记录”可核对每包的目标和实际受益端。
 - 点击“调整配置”，改为完全重合。补包无损时，两个场景分别补发 16 包和 8 包。选择“甲再次丢失补包”可看到同一块补发两次，甲在第二次才恢复。
@@ -28,11 +32,16 @@ uv run --locked python -m xorcast serve --open
 ## 命令行复现
 
 ```sh
+uv run python -m xorcast run --strategy compare --scenario complement
+uv run python -m xorcast run --strategy idnc --scenario xor_retry
+uv run python -m xorcast run --strategy compare --scenario conflict
 uv run python -m xorcast run --scenario clean
 uv run python -m xorcast run --scenario overlap --k 4
 uv run python -m xorcast run --scenario random --rate 0.15 --seed 42
 uv run python -m xorcast run --image spectrum --scenario retry
 ```
+
+`--strategy` 可选 `baseline`（默认）、`idnc` 和 `compare`。场景默认双端，`conflict` 和 `compatible` 自动启用三端。`random` 和 `clean` 也可指定 `--receivers 3`。
 
 | 场景 | 首发丢弃 | 补发丢弃 |
 |---|---|---|
@@ -42,6 +51,9 @@ uv run python -m xorcast run --image spectrum --scenario retry
 | `overlap` | 各缺 8 块，共同缺 `--k` 块，取 0–8 | 无 |
 | `single` | 甲缺 0 | 无 |
 | `retry` | 甲缺 0 | 甲丢弃第一份补包 |
+| `xor_retry` | 甲缺 0，乙缺 1 | 甲丢弃第一份补包 |
+| `conflict` | 甲缺 0，乙缺 1，丙缺 0、1 | 无 |
+| `compatible` | 甲缺 0，乙缺 1，丙缺 2 | 无 |
 | `blackout` | 甲丢弃全部 64 块 | 无 |
 | `random` | 各端独立随机丢弃 | 继续独立随机丢弃 |
 
@@ -57,6 +69,8 @@ uv run python -m xorcast run --image spectrum --scenario retry
 | `S.jsonl`、`A.jsonl`、`B.jsonl` | 发送端、甲、乙分别记录的事件，可按会话、轮次、数据报序号关联 |
 | `S.png`、`A.png`、`B.png` | 标准图和各端最近一次重建图 |
 | `A-0.png`、`B-0.png` 等 | 各端第 0 轮及后续轮次的独立快照 |
+| `C.jsonl`、`C.png`、`C-0.png` 等 | 三端场景中丙的日志与图像 |
+| `comparison.json` | 成对运行的两个编号、统计、补发降幅及字节和耗时差值，两场各存一份 |
 | `summary.json` | 退出状态、失败原因、反馈、补包记录和统计 |
 
 预检只记录探测包和进程信息。图像传输中，每个组播包按发送端的发送次数计数，接收端依次记录抵达、模拟丢弃或写入图块。成功要求两个接收端的整图 RGB 字节摘要都与发送端一致。

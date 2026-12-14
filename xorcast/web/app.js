@@ -3,13 +3,16 @@
 const byId = id => document.getElementById(id);
 const text = (id, value) => { byId(id).textContent = value; };
 const images = {alpine: "山湖日落", spectrum: "彩色校准图"};
-const roles = {S: "发送端", A: "接收端甲", B: "接收端乙"};
+const roles = {S: "发送端", A: "接收端甲", B: "接收端乙", C: "接收端丙"};
+const strategies = {baseline:"普通重传", idnc:"IDNC", compare:"成对对照"};
 const states = {running: "传输中", success: "校验通过", failed: "传输失败", cancelled: "已取消"};
-const members = ["A", "B"];
+let members = ["A", "B"];
 const form = byId("settings");
 const sheet = byId("sheet");
 const cards = {};
 let current = {status: "idle"};
+let live = null;
+let browsing = false;
 let image = "alpine";
 let snapshot = false;
 let online = false;
@@ -38,12 +41,11 @@ function picture(img, url) {
   img.hidden = !url;
 }
 
-for (const role of members) {
+for (const role of ["A", "B", "C"]) {
   const card = byId("node").content.firstElementChild.cloneNode(true);
   card.querySelector("h3").textContent = roles[role];
   card.querySelector("img").alt = roles[role] + "重建图";
   card.querySelector("progress").setAttribute("aria-label", roles[role]);
-  byId("nodes").append(card);
   cards[role] = card;
 }
 
@@ -111,10 +113,10 @@ function drawLog() {
   if (current.status === "running" && !byId("repairs").open) return;
   const log = byId("log");
   log.replaceChildren();
-  const labels = ids => ids.map(id => id === "A" ? "甲" : "乙").join("、") || "—";
+  const labels = ids => ids.map(id => roles[id].at(-1)).join("、") || "—";
   for (const entry of current.repairs) {
     const row = log.insertRow();
-    for (const value of [entry.round, entry.seq, entry.block, labels(entry.targets), labels(entry.actual)]) {
+    for (const value of [entry.round, entry.seq, blockName(entry), labels(entry.targets), labels(entry.actual)]) {
       row.insertCell().textContent = value;
     }
   }
@@ -137,15 +139,17 @@ function drawDetails() {
   }
   panel.replaceChildren();
   section("传输统计", {
-    "策略": "原块去重重传",
+    "策略": strategies[current.config.strategy],
+    "原块补发": current.original_repairs + " 包",
+    "异或补发": current.xor_repairs + " 包",
     "补发轮次": current.rounds,
-    "图像数据": current.udp_bytes.toLocaleString() + " B",
+    "组播数据": current.udp_bytes.toLocaleString() + " B",
     "控制消息": current.control_bytes.toLocaleString() + " B",
     "应用层合计": current.total_bytes.toLocaleString() + " B"
   });
   for (const [role, name] of Object.entries(roles)) {
     const proc = current.processes[role];
-    if (!proc.pid) continue;
+    if (!proc?.pid) continue;
     const digest = role === "S" ? current.digest : current.receivers[role].reports.at(-1)?.digest;
     const phase = proc.finished ? "已完成" : current.status === "running" ? (proc.ready ? "已就绪" : "启动中") : "已退出";
     section(name, {"进程号": proc.pid, "状态": phase, "SHA-256": digest});
@@ -155,7 +159,7 @@ function drawDetails() {
 
 function openSheet(panel, title) {
   text("sheetTitle", title);
-  for (const id of ["images", "session", "confirm"]) byId(id).hidden = id !== panel;
+  for (const id of ["images", "session", "confirm", "archive", "player"]) byId(id).hidden = id !== panel;
   byId("close").hidden = panel === "confirm";
   sheet.showModal();
   sheet.scrollTop = 0;
@@ -182,6 +186,22 @@ function chooseImage(name) {
   for (const option of byId("images").children) option.setAttribute("aria-pressed", option.dataset.image === name);
 }
 
+const scenarios = [...byId("scenario").options];
+function setReceivers(count, scenario) {
+  form.elements.receivers.value = count;
+  const options = scenarios.filter(o => o.dataset.count === "all" || (o.dataset.count || "2") === String(count));
+  byId("scenario").replaceChildren(...options);
+  byId("scenario").value = options.some(o => o.value === scenario) ? scenario : options[0].value;
+  showOptions();
+}
+
+function scenarioName(config) {
+  if (config.scenario === "overlap") return "共同缺 " + config.k + " 块";
+  if (config.scenario === "random") return "随机丢包 " + Math.round(config.rate * 100) + "%";
+  const option = scenarios.find(o => o.value === config.scenario);
+  return option?.textContent.split(" · ")[0] || config.scenario;
+}
+
 function showOptions() {
   const scenario = byId("scenario").value;
   for (const id of ["k", "rate", "seed"]) {
@@ -203,6 +223,8 @@ function validate(field) {
 function settings() {
   return {
     image, scenario: byId("scenario").value,
+    receivers: Number(form.elements.receivers.value),
+    strategy: form.elements.strategy.value,
     interval: Number(form.elements.interval.value),
     k: Number(byId("k").value),
     rate: byId("rate").disabled ? 0.15 : byId("rate").valueAsNumber / 100,
@@ -219,10 +241,14 @@ function controls() {
   const running = current.status === "running";
   const locked = !online || !!pending;
   for (const id of ["start", "stop", "reset", "exit"]) byId(id).disabled = locked;
-  byId("reset").hidden = running || !current.run;
-  byId("start").hidden = running;
+  byId("history").disabled = locked || running;
+  byId("exit").hidden = browsing;
+  byId("back").hidden = !browsing;
+  byId("reset").hidden = browsing || running || !current.run;
+  byId("start").hidden = browsing || running;
   byId("stop").hidden = !running;
-  const action = current.run ? "再次传输" : "开始传输";
+  const compare = form.elements.strategy.value === "compare";
+  const action = (current.run ? "再次" : "开始") + (compare ? "对照" : "传输");
   text("startLabel", pending === "start" ? "启动中" : action);
 }
 
@@ -234,7 +260,7 @@ function render(result) {
   byId("settings").hidden = !!result.run;
   byId("results").hidden = !result.run;
   byId("state").hidden = !result.run;
-  text("state", states[result.status] || "");
+  text("state", (browsing ? "历史 · " : "") + (states[result.status] || ""));
   byId("state").dataset.status = result.status;
   notice(result.status === "failed" ? result.reason : "");
   controls();
@@ -250,24 +276,28 @@ function render(result) {
   if (!result.run) return;
   const config = result.config;
   if (changed) {
+    members = config.members;
+    byId("nodes").replaceChildren(...members.map(role => cards[role]));
+  }
+  if (!browsing && changed) {
     chooseImage(config.image);
-    byId("scenario").value = config.scenario;
+    setReceivers(config.members.length, config.scenario);
+    form.elements.strategy.value = result.comparison ? "compare" : config.strategy;
     byId("k").value = config.k ?? 4;
     byId("rate").value = Math.round((config.rate ?? 0.15) * 100);
     byId("seed").value = config.seed;
     form.elements.interval.value = config.timing.interval * 1000;
-    showOptions();
+    controls();
   }
-  let preset = byId("scenario").selectedOptions[0].textContent.split(" · ")[0];
-  if (config.scenario === "overlap") preset = "共同缺 " + config.k + " 块";
-  if (config.scenario === "random") preset = "随机丢包 " + Math.round(config.rate * 100) + "%";
-  text("preset", preset);
-  text("selection", images[config.image] + " · " + config.timing.interval * 1000 + " ms");
-  picture(byId("source"), result.previews["S.png"] || "/" + config.image + ".png");
+  text("preset", scenarioName(config));
+  const active = result.comparison && result.status !== "running" ? "" : strategies[config.strategy];
+  text("selection", [images[config.image], config.timing.interval * 1000 + " ms", active].filter(Boolean).join(" · "));
+  picture(byId("source"), result.previews["S.png"] || (images[config.image] && "/" + config.image + ".png"));
   values(byId("metrics"), {
     "发送总量": result.sent + " 包", "补发": result.repairs.length + " 包",
     "全员耗时": result.elapsed_ms == null ? null : result.elapsed_ms.toFixed(1) + " ms"
   });
+  drawComparison();
   byId("views").hidden = !result.repairs.length || !members.every(role =>
     result.previews[role + "-0.png"] && result.receivers[role].reports[0]);
   showPreview(snapshot);
@@ -283,9 +313,10 @@ async function refresh() {
     if (!response.ok) throw new Error();
     const result = await response.json();
     if (version !== revision) return;
-    const update = !online || current.run !== result.run || current.status !== result.status || result.status === "running";
+    const update = !online || live?.run !== result.run || live?.status !== result.status || result.status === "running";
     online = true;
-    if (update) render(result);
+    live = result;
+    if (update && !browsing) render(result);
     else controls();
   } catch {
     if (version !== revision) return;
@@ -312,7 +343,7 @@ async function action(name, params = {}) {
       byId("notice").focus();
     } else if (name === "exit") {
       online = false;
-      byId("settings").hidden = byId("results").hidden = byId("exit").hidden = true;
+      byId("settings").hidden = byId("results").hidden = byId("exit").hidden = byId("history").hidden = true;
       document.querySelector(".actions").hidden = byId("notice").hidden = true;
       byId("state").hidden = false;
       text("state", "已退出");
@@ -345,6 +376,8 @@ for (const id of ["close","cancel"]) byId(id).onclick = () => sheet.close();
 for (const id of ["stop","exit"]) byId(id).onclick = () => confirmAction(id);
 byId("reset").onclick = () => action("reset");
 byId("scenario").onchange = showOptions;
+for (const field of form.elements.receivers) field.onchange = () => setReceivers(field.value, byId("scenario").value);
+for (const field of form.elements.strategy) field.onchange = controls;
 for (let k = 0; k <= 8; k++) byId("k").add(new Option(k + " 块", k, false, k === 4));
 const fields = [byId("rate"), byId("seed")];
 for (const field of fields) {
@@ -358,5 +391,5 @@ form.onsubmit = event => {
   else action("start", settings());
 };
 chooseImage(image);
-showOptions();
-refresh();
+setReceivers(2, "complement");
+document.addEventListener("DOMContentLoaded", () => refresh());

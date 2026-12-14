@@ -18,6 +18,7 @@ ASSETS = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/style.css": ("style.css", "text/css"),
     "/app.js": ("app.js", "text/javascript"),
+    "/review.js": ("review.js", "text/javascript"),
     "/alpine.png": ("alpine.png", "image/png"),
     "/spectrum.png": ("spectrum.png", "image/png"),
 }
@@ -50,6 +51,7 @@ class Console(ThreadingHTTPServer):
             session = session.current
             data = session.snapshot() | {
                 "comparison": pair,
+                "ok": pair.get("ok", False),
                 "status": pair["status"],
                 "reason": pair.get("reason", ""),
             }

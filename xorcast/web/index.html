@@ -6,6 +6,7 @@
   <title>图像组播 · XORCast</title>
   <link rel="stylesheet" href="/style.css">
   <script defer src="/app.js"></script>
+  <script defer src="/review.js"></script>
 </head>
 <body>
 <svg hidden aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -23,7 +24,10 @@
     </svg>
     <h1 tabindex="-1">图像组播</h1>
     <span id="state" role="status" class="chip" hidden></span>
-    <button type="button" id="exit" class="icon end" aria-label="退出服务" title="退出服务" disabled>
+    <button type="button" id="history" class="icon end" aria-label="历史记录" title="历史记录" aria-haspopup="dialog" disabled>
+      <svg viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 1 7M12 7v5l4 2"/></svg>
+    </button>
+    <button type="button" id="exit" class="icon" aria-label="退出服务" title="退出服务" disabled>
       <svg viewBox="0 0 24 24"><path d="M12 2v10M6 5a9 9 0 1 0 12 0"/></svg>
     </button>
   </header>
@@ -39,6 +43,21 @@
       </div>
       <img class="cover" id="image" src="/alpine.png" alt="山湖日落">
     </section>
+    <fieldset>
+      <legend>重传策略</legend>
+      <div class="chips">
+        <label><input type="radio" name="strategy" value="baseline" checked><span class="chip">普通重传</span></label>
+        <label><input type="radio" name="strategy" value="idnc"><span class="chip">IDNC</span></label>
+        <label><input type="radio" name="strategy" value="compare"><span class="chip">成对对照</span></label>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>接收端</legend>
+      <div class="chips">
+        <label><input type="radio" name="receivers" value="2" checked><span class="chip">甲、乙</span></label>
+        <label><input type="radio" name="receivers" value="3"><span class="chip">甲、乙、丙</span></label>
+      </div>
+    </fieldset>
     <section>
       <label for="scenario">丢包场景</label>
       <div class="select">
@@ -48,9 +67,12 @@
           <option value="overlap">自定义重合度</option>
           <option value="single">甲缺 0 号块</option>
           <option value="retry">甲再次丢失补包</option>
+          <option value="xor_retry">甲乙互补 · 甲丢首个补包</option>
           <option value="blackout">甲首轮全丢</option>
-          <option value="random">独立随机丢包</option>
-          <option value="clean">无丢包</option>
+          <option value="conflict" data-count="3">三端冲突 · 丙同时缺 0、1</option>
+          <option value="compatible" data-count="3">三端互补 · 丙只缺 2</option>
+          <option value="random" data-count="all">独立随机丢包</option>
+          <option value="clean" data-count="all">无丢包</option>
         </select>
         <svg><use href="#chevron"/></svg>
       </div>
@@ -87,6 +109,18 @@
         <button id="details" class="end" aria-haspopup="dialog">详情</button>
       </div>
       <dl id="metrics"></dl>
+      <table id="comparison" hidden>
+        <thead><tr id="switchRun">
+          <th>对照结果</th>
+          <th><button class="chip" data-strategy="baseline">普通重传</button></th>
+          <th><button class="chip" data-strategy="idnc">IDNC</button></th>
+        </tr></thead>
+        <tbody id="comparisonRows"></tbody>
+      </table>
+      <div class="row" id="reviewTools" hidden>
+        <span id="saving" hidden></span>
+        <button id="replay" class="end" aria-haspopup="dialog">补发回放</button>
+      </div>
     </section>
 
     <section>
@@ -113,6 +147,7 @@
     </details>
   </div>
   <div class="actions">
+    <button id="back" class="primary" hidden>返回</button>
     <button id="reset" hidden>调整配置</button>
     <button class="primary" id="start" type="submit" form="settings" disabled>
       <svg viewBox="0 0 24 24"><path d="m21 3-7 18-4-7-7-4Zm0 0L10 14"/></svg>
@@ -145,6 +180,17 @@
     <button data-image="spectrum"><img src="/spectrum.png" alt="">彩色校准图</button>
   </div>
   <div id="session" hidden></div>
+  <div id="archive" hidden></div>
+  <div id="player" hidden>
+    <div class="row"><span class="chip" id="step"></span><small class="end" id="sequence"></small></div>
+    <h3 id="packet"></h3>
+    <div id="outcome"></div>
+    <div class="row">
+      <button id="prev">上一步</button>
+      <button class="primary" id="play">播放</button>
+      <button id="next">下一步</button>
+    </div>
+  </div>
   <div id="confirm" class="row" hidden>
     <button id="cancel">取消</button>
     <button id="accept" class="primary"></button>
