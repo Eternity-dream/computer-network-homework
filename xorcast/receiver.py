@@ -7,7 +7,7 @@ from dataclasses import dataclass
 
 from . import tiles
 from .network import DATAGRAM_SIZE, subscriber
-from .protocol import ALL, Channel, bitmap, decode
+from .protocol import ALL, Channel, bitmap, decode, xor_blocks
 from .records import Log
 
 
@@ -18,7 +18,8 @@ class Loss:
     permanent: tuple[int, ...] = ()
 
     def discards(self, rnd, seq, block):
-        if block in self.permanent:
+        indices = block if isinstance(block, tuple) else (block,)
+        if any(i in self.permanent for i in indices):
             return True
         return block in self.first if rnd == 0 else seq - tiles.COUNT in self.repairs
 
@@ -47,17 +48,30 @@ class Receiver:
         except ValueError as error:
             self.log("invalid", round=rnd, size=len(packet), reason=str(error))
             return
-        info = {"round": rnd, "seq": seq, "block": index}
+        indices = index if isinstance(index, tuple) else (index,)
+        info = {"round": rnd, "seq": seq, "block": indices[0]}
+        if len(indices) == 2:
+            info["other"] = indices[1]
         self.log("arrive", **info, size=len(packet))
         if self.loss.discards(rnd, seq, index):
             self.log("drop", **info)
-        elif index in self.blocks:
+            return
+        missing = [i for i in indices if i not in self.blocks]
+        if not missing:
             self.log("duplicate", **info)
-        else:
-            self.blocks[index] = payload
-            self.log("restore", **info)
-            if time.monotonic() - self.last_preview >= 0.08:
-                self.preview()
+            return
+        if len(missing) == 2:
+            self.log("undecodable", **info, reason="缺少两个参与块")
+            return
+        recovered = missing[0]
+        known = None
+        if len(indices) == 2:
+            known = indices[1] if recovered == indices[0] else indices[0]
+            payload = xor_blocks(payload, self.blocks[known])
+        self.blocks[recovered] = payload
+        self.log("restore", round=rnd, seq=seq, block=recovered, using=known)
+        if time.monotonic() - self.last_preview >= 0.08:
+            self.preview()
 
     def report(self, rnd, expected):
         image = self.preview(rnd)

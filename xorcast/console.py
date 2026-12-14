@@ -7,8 +7,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from .comparison import Comparison, trial
+from .history import PREVIEWS, history, replay, saved, session_info
 from .protocol import Timing
-from .session import Session
 from .tiles import PRESETS
 
 WEB = Path(__file__).with_name("web")
@@ -20,7 +21,6 @@ ASSETS = {
     "/alpine.png": ("alpine.png", "image/png"),
     "/spectrum.png": ("spectrum.png", "image/png"),
 }
-PREVIEWS = ("S.png", "A.png", "B.png", "A-0.png", "B-0.png")
 
 
 class Console(ThreadingHTTPServer):
@@ -45,19 +45,17 @@ class Console(ThreadingHTTPServer):
         }
         if session is None:
             return {"network": info, "status": "idle"}
-        result = session.snapshot()
-        previews = {}
-        for name in PREVIEWS:
-            path = session.folder / name
-            if path.exists():
-                previews[name] = (
-                    f"/view/{session.folder.name}/{name}?v={path.stat().st_mtime_ns}"
-                )
-        return result | {
-            "network": info,
-            "config": session.config,
-            "previews": previews,
-        }
+        if isinstance(session, Comparison):
+            pair = session.result or session.snapshot()
+            session = session.current
+            data = session.snapshot() | {
+                "comparison": pair,
+                "status": pair["status"],
+                "reason": pair.get("reason", ""),
+            }
+        else:
+            data = session.snapshot()
+        return session_info(session.folder, session.config, data)
 
     def action(self, action, params):
         with self.lock:
@@ -81,11 +79,13 @@ class Console(ThreadingHTTPServer):
             if image not in PRESETS:
                 raise ValueError("请选择预置图像")
             timing = Timing(interval=float(params.get("interval", 20)) / 1000)
-            self.session = Session(
+            self.session = trial(
                 self.root,
                 self.net,
                 timing,
-                image,
+                image=image,
+                strategy=params.get("strategy", "baseline"),
+                receivers=params.get("receivers"),
                 scenario=params.get("scenario", "complement"),
                 k=int(params.get("k", 0)),
                 seed=int(params.get("seed", 42)),
@@ -128,10 +128,24 @@ class Handler(BaseHTTPRequestHandler):
             filename, mime = ASSETS[path]
             return self.reply((WEB / filename).read_bytes(), mime)
         session = self.server.session
-        if session and path.startswith(f"/view/{session.folder.name}/"):
-            filename = path.split("/")[-1]
-            if filename in PREVIEWS and (session.folder / filename).exists():
-                return self.reply((session.folder / filename).read_bytes(), "image/png")
+        if isinstance(session, Comparison):
+            session = session.current
+        parts = path.split("/")
+        try:
+            if path == "/api/history":
+                return self.reply(history(self.server.root))
+            if len(parts) == 4 and parts[1:3] == ["api", "history"]:
+                return self.reply(replay(self.server.root, parts[-1]))
+            if len(parts) == 4 and parts[-1] in PREVIEWS:
+                _, source, run, name = parts
+                if source == "view" and session and run == session.folder.name:
+                    return self.reply((session.folder / name).read_bytes(), "image/png")
+                if source == "archive":
+                    return self.reply(
+                        (saved(self.server.root, run) / name).read_bytes(), "image/png"
+                    )
+        except (OSError, ValueError, KeyError):
+            return self.reply({"error": "运行记录不可用"}, status=404)
         self.reply({"error": "资源不存在"}, status=404)
 
     def do_POST(self):

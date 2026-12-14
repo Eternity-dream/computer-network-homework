@@ -2,10 +2,11 @@ import argparse
 import json
 from pathlib import Path
 
+from .comparison import trial
 from .network import Network
 from .probe import probe
-from .protocol import Timing
-from .session import SCENARIOS, Session
+from .protocol import STRATEGIES, Timing
+from .session import SCENARIOS
 
 
 def main():
@@ -22,7 +23,9 @@ def main():
     web = commands.add_parser("serve", parents=[common], help="本地控制台")
     web.add_argument("--http-port", type=int, default=8080)
     web.add_argument("--open", action="store_true", help="自动打开浏览器")
-    run = commands.add_parser("run", parents=[common], help="运行一次双端图像传输")
+    run = commands.add_parser("run", parents=[common], help="运行图像传输或成对对照")
+    run.add_argument("--strategy", choices=(*STRATEGIES, "compare"), default="baseline")
+    run.add_argument("--receivers", type=int, choices=[2, 3])
     run.add_argument(
         "--image", default="alpine", help="alpine、spectrum 或本地图片路径"
     )
@@ -44,15 +47,17 @@ def main():
         if args.command == "probe":
             result = probe(net, args.output)
         else:
-            session = Session(
+            session = trial(
                 args.output,
                 net,
                 Timing(interval=args.interval_ms / 1000),
-                args.image,
-                args.scenario,
-                args.k,
-                args.seed,
-                args.rate,
+                image=args.image,
+                scenario=args.scenario,
+                k=args.k,
+                seed=args.seed,
+                rate=args.rate,
+                strategy=args.strategy,
+                receivers=args.receivers,
             )
             result = session.run()
     except (ValueError, OSError) as exc:

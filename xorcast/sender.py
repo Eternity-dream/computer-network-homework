@@ -1,4 +1,4 @@
-"""仅依据本轮所有成员的反馈安排下一批原块。"""
+"""依据本轮全员反馈安排下一批补发。"""
 
 import select
 import socket
@@ -7,7 +7,7 @@ from contextlib import ExitStack
 
 from . import tiles
 from .network import MEMBERS, publisher
-from .protocol import ALL, Channel, encode, plan, remaining, validate_report
+from .protocol import ALL, Channel, encode, plan, remaining, validate_report, xor_blocks
 
 
 def responses(channels, kind, deadline, rnd=None):
@@ -24,21 +24,21 @@ def responses(channels, kind, deadline, rnd=None):
             yield link.member, link.receive(deadline, (kind,), rnd)
 
 
-def prepare(stack, listener, log, channels, net, timing, digest, listening):
+def prepare(stack, listener, log, channels, net, timing, digest, listening, members):
     listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     listener.bind(net.control)
-    listener.listen(len(MEMBERS))
+    listener.listen(len(members))
     log("listening", port=net.tcp_port)
     listening.set()
     deadline = time.monotonic() + timing.prepare
     ready = set()
     try:
-        while len(channels) < len(MEMBERS):
+        while len(channels) < len(members):
             listener.settimeout(remaining(deadline))
             sock, _ = listener.accept()
             link = Channel(stack.enter_context(sock), log)
             member = link.receive(deadline, ("JOIN",)).get("member")
-            if member not in MEMBERS or member in channels:
+            if member not in members or member in channels:
                 raise ValueError(f"成员 ID 未登记或重复 {member}")
             link.member = member
             channels[member] = link
@@ -58,13 +58,13 @@ def prepare(stack, listener, log, channels, net, timing, digest, listening):
             ready.add(role)
     except TimeoutError as exc:
         raise TimeoutError(
-            f"准备超时，未就绪成员 {','.join(sorted(set(MEMBERS) - ready))}"
+            f"准备超时，未就绪成员 {','.join(sorted(set(members) - ready))}"
         ) from exc
     log("ready", interface=net.interface, group=net.group, port=net.port, digest=digest)
 
 
-def transfer(log, net, timing, udp, channels, blocks, digest, reports):
-    batch = [(i, list(MEMBERS)) for i in range(tiles.COUNT)]
+def transfer(log, net, timing, udp, channels, blocks, digest, reports, strategy):
+    batch = [(i, list(reports)) for i in range(tiles.COUNT)]
     seq = 0
     start = time.monotonic()
     deadline = start + timing.total
@@ -75,15 +75,33 @@ def transfer(log, net, timing, udp, channels, blocks, digest, reports):
                 time.sleep(min(max(0, deadline - time.monotonic()), timing.interval))
             if time.monotonic() >= deadline:
                 raise TimeoutError("超过传输总时限")
-            data = encode(log.session, rnd, seq, index, blocks[index])
+            if isinstance(index, tuple):
+                a, b = index
+                payload = xor_blocks(blocks[a], blocks[b])
+            else:
+                a, b = index, None
+                payload = blocks[a]
+            data = encode(log.session, rnd, seq, index, payload)
             sent = udp.sendto(data, net.destination)
+            decision = {}
+            if rnd:
+                decision = {
+                    "other": b,
+                    "expected": {r: a if a in reports[r] else b for r in beneficiaries},
+                    "reason": "complement"
+                    if b is not None
+                    else "shared"
+                    if len(beneficiaries) > 1
+                    else "single",
+                }
             log(
                 "sent",
                 round=rnd,
                 seq=seq,
-                block=index,
+                block=a,
                 size=sent,
                 targets=beneficiaries,
+                **decision,
             )
             seq += 1
         cutoff = min(deadline, time.monotonic() + timing.feedback)
@@ -111,7 +129,7 @@ def transfer(log, net, timing, udp, channels, blocks, digest, reports):
             return
         if rnd == timing.max_rounds:
             raise TimeoutError("达到补发轮次上限")
-        batch = plan(reports, timing.batch)
+        batch = plan(reports, timing.batch, strategy)
         log(
             "plan",
             round=rnd + 1,
@@ -120,12 +138,12 @@ def transfer(log, net, timing, udp, channels, blocks, digest, reports):
         )
 
 
-def send(log, net, timing, path, listening):
+def send(log, net, timing, path, listening, members=MEMBERS, strategy="baseline"):
     image = tiles.source(path)
     image.save(log.folder / "S.png")
     digest = tiles.digest(image)
     channels = {}
-    reports = {role: ALL for role in MEMBERS}
+    reports = {role: ALL for role in members}
     with ExitStack() as stack:
         udp = stack.enter_context(publisher(net))
         listener = stack.enter_context(
@@ -133,13 +151,23 @@ def send(log, net, timing, path, listening):
         )
         reason = ""
         try:
-            prepare(stack, listener, log, channels, net, timing, digest, listening)
+            prepare(
+                stack, listener, log, channels, net, timing, digest, listening, members
+            )
             transfer(
-                log, net, timing, udp, channels, tiles.split(image), digest, reports
+                log,
+                net,
+                timing,
+                udp,
+                channels,
+                tiles.split(image),
+                digest,
+                reports,
+                strategy,
             )
         except (OSError, ValueError) as error:
             reason = str(error)
-        pending = [r for r in MEMBERS if reports[r]]
+        pending = [r for r in members if reports[r]]
         for role, link in channels.items():
             try:
                 link.send(

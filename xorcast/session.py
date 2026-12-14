@@ -8,7 +8,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from .network import MEMBERS, Network
-from .protocol import ALL, Timing
+from .protocol import ALL, STRATEGIES, Timing
 from .receiver import Loss, receive
 from .records import Log, events, new_run, save
 from .sender import send
@@ -22,14 +22,36 @@ SCENARIOS = (
     "single",
     "retry",
     "blackout",
+    "xor_retry",
+    "conflict",
+    "compatible",
     "random",
 )
-ROLE_NAMES = {"S": "发送端", "A": "接收端甲", "B": "接收端乙"}
+THREE_ONLY = ("conflict", "compatible")
+ROLE_NAMES = {"S": "发送端", "A": "接收端甲", "B": "接收端乙", "C": "接收端丙"}
 
 
-def losses(scenario, timing, k=0, seed=42, rate=0.15):
+def losses(scenario, timing, k=0, seed=42, rate=0.15, receivers=None):
     if scenario not in SCENARIOS or not 0 <= k <= 8 or not 0 <= rate <= 1:
         raise ValueError("请检查预设、共同缺块数和丢包率")
+    if receivers is None:
+        receivers = 3 if scenario in THREE_ONLY else 2
+    if receivers not in (2, 3) or (
+        scenario not in ("random", "clean")
+        and (receivers == 3) != (scenario in THREE_ONLY)
+    ):
+        raise ValueError("接收端数量与场景不符")
+    if scenario in THREE_ONLY:
+        return {
+            "A": Loss((0,)),
+            "B": Loss((1,)),
+            "C": Loss((0, 1) if scenario == "conflict" else (2,)),
+        }
+    if scenario == "xor_retry":
+        return {"A": Loss((0,), (0,)), "B": Loss((1,))}
+    members = MEMBERS if receivers == 2 else (*MEMBERS, "C")
+    if scenario == "clean":
+        return {role: Loss() for role in members}
     if scenario == "random":
 
         def drops(role, phase, length):
@@ -41,13 +63,12 @@ def losses(scenario, timing, k=0, seed=42, rate=0.15):
                 drops(role, "first", COUNT),
                 drops(role, "repair", timing.batch * timing.max_rounds),
             )
-            for role in MEMBERS
+            for role in members
         }
     if scenario in ("overlap", "complement", "identical"):
         k = {"complement": 0, "identical": 8}.get(scenario, k)
         return {"A": Loss(tuple(range(8))), "B": Loss((*range(k), *range(8, 16 - k)))}
     a = {
-        "clean": Loss(),
         "single": Loss((0,)),
         "retry": Loss((0,), (0,)),
         "blackout": Loss(tuple(range(COUNT))),
@@ -64,12 +85,12 @@ def _worker(folder, role, target, *args):
         raise SystemExit(1)
 
 
-def summarize(folder: Path):
+def summarize(folder: Path, members=MEMBERS):
     processes = {}
     receivers = {}
     recovered = {}
     tcp_bytes = 0
-    for role in ("S", *MEMBERS):
+    for role in ("S", *members):
         rows = events(folder, role)
         outgoing = [e for e in rows if e["event"] == "control_out"]
         tcp_bytes += sum(e["size"] for e in outgoing)
@@ -82,6 +103,7 @@ def summarize(folder: Path):
         }
         if role == "S":
             sent = [e for e in rows if e["event"] == "sent"]
+            scheduling_ns = sum(e["duration_ns"] for e in rows if e["event"] == "plan")
             elapsed = next(
                 (e["elapsed_ms"] for e in rows if e["event"] == "complete"), None
             )
@@ -91,7 +113,7 @@ def summarize(folder: Path):
         restored = [e for e in rows if e["event"] == "restore"]
         for e in restored:
             if e["round"]:
-                recovered.setdefault(e["seq"], []).append(role)
+                recovered.setdefault(e["seq"], {})[role] = e["block"]
         received = [e["seq"] for e in rows if e["event"] == "arrive"]
         dropped = [e["seq"] for e in rows if e["event"] == "drop"]
         receivers[role] = {
@@ -108,19 +130,27 @@ def summarize(folder: Path):
             "seq": e["seq"],
             "round": e["round"],
             "block": e["block"],
+            "other": e.get("other"),
             "targets": e["targets"],
-            "actual": recovered.get(e["seq"], []),
+            "reason": e.get("reason"),
+            "expected": e.get("expected", {r: e["block"] for r in e["targets"]}),
+            "actual": list(recovered.get(e["seq"], {})),
+            "restored": recovered.get(e["seq"], {}),
         }
         for e in sent
         if e["round"]
     ]
     udp_bytes = sum(e["size"] for e in sent)
+    coded = sum(e["other"] is not None for e in repairs)
     return {
         "run": folder.name,
         "processes": processes,
         "digest": digest,
         "receivers": receivers,
         "sent": len(sent),
+        "original_repairs": len(repairs) - coded,
+        "xor_repairs": coded,
+        "scheduling_ns": scheduling_ns,
         "repairs": repairs,
         "rounds": sent[-1]["round"] if sent else 0,
         "udp_bytes": udp_bytes,
@@ -141,25 +171,32 @@ class Session:
         k=0,
         seed=42,
         rate=0.15,
+        strategy="baseline",
+        receivers=None,
+        pair_id=None,
     ):
         net = net or Network()
         timing = timing or Timing()
         if not 0 <= timing.interval <= 0.100:
             raise ValueError("发送间隔范围为 0–100 ms")
+        if strategy not in STRATEGIES:
+            raise ValueError("未知重传策略")
         self.net = net
         self.timing = timing
         self.path = PRESETS.get(image, Path(image))
-        self.losses = losses(scenario, timing, k, seed, rate)
+        self.losses = losses(scenario, timing, k, seed, rate, receivers)
+        self.members = tuple(self.losses)
         self.config = {
             "network": asdict(net),
             "timing": asdict(timing),
             "image": image,
-            "strategy": "baseline",
+            "strategy": strategy,
+            "pair_id": pair_id,
             "scenario": scenario,
             "k": k if scenario == "overlap" else None,
             "seed": seed,
             "rate": rate if scenario == "random" else None,
-            "members": list(MEMBERS),
+            "members": list(self.members),
             "losses": {r: asdict(loss) for r, loss in self.losses.items()},
         }
         self.folder = new_run(root, self.config)
@@ -171,7 +208,7 @@ class Session:
     def snapshot(self):
         if self.result is not None:
             return self.result
-        return summarize(self.folder) | {"status": "running"}
+        return summarize(self.folder, self.members) | {"status": "running"}
 
     def _start(self, ctx, role, target, *args):
         worker = ctx.Process(
@@ -192,13 +229,15 @@ class Session:
         ctx = mp.get_context("spawn")
         listening = ctx.Event()
         deadline = time.monotonic() + self.timing.prepare
-        self._start(ctx, "S", send, self.path, listening)
+        self._start(
+            ctx, "S", send, self.path, listening, self.members, self.config["strategy"]
+        )
         while not listening.wait(0.02):
             if self.cancelled.is_set() or not self.workers["S"].is_alive():
                 return
             if time.monotonic() >= deadline:
                 raise TimeoutError("发送端启动超时")
-        for role in MEMBERS:
+        for role in self.members:
             self._start(ctx, role, receive, self.losses[role])
         deadline = time.monotonic() + self.timing.prepare + self.timing.total + 3
         while any(p.is_alive() for p in self.workers.values()):
@@ -229,7 +268,8 @@ class Session:
                 if p.is_alive():
                     p.kill()
                     p.join()
-        data = summarize(self.folder)
+        data = summarize(self.folder, self.members)
+        data.update(strategy=self.config["strategy"], pair_id=self.config["pair_id"])
         for role, worker in self.workers.items():
             info = data["processes"][role]
             info["exitcode"] = worker.exitcode

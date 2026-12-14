@@ -1,4 +1,4 @@
-"""首版数据报、反馈及控制消息。"""
+"""原块与双块异或共用的数据报、反馈及控制消息。"""
 
 import json
 import socket
@@ -6,6 +6,7 @@ import struct
 import time
 import zlib
 from dataclasses import dataclass
+from itertools import combinations
 
 from .network import DATAGRAM_SIZE
 from .tiles import COUNT, SIZE
@@ -16,6 +17,8 @@ VERSION = 1
 UNUSED = 65535
 ALL = frozenset(range(COUNT))
 LINE_LIMIT = 4096
+STRATEGIES = ("baseline", "idnc")
+type Block = int | tuple[int, int]
 
 
 @dataclass(frozen=True)
@@ -29,18 +32,30 @@ class Timing:
     batch: int = 16
 
 
-def encode(session: str, rnd: int, seq: int, index: int, payload: bytes) -> bytes:
+def xor_blocks(left: bytes, right: bytes) -> bytes:
+    return bytes(a ^ b for a, b in zip(left, right, strict=True))
+
+
+def encode(session: str, rnd: int, seq: int, index: Block, payload: bytes) -> bytes:
+    if isinstance(index, tuple):
+        index, other = index
+        if rnd == 0 or other not in ALL or index >= other:
+            raise ValueError("异或块号或轮次无效")
+        kind = 3
+    else:
+        other = UNUSED
+        kind = 1 if rnd == 0 else 2
     if len(payload) != SIZE or index not in ALL:
         raise ValueError("图块无效")
     head = HEADER.pack(
         b"XC",
         VERSION,
-        1 if rnd == 0 else 2,
+        kind,
         int(session, 16),
         rnd,
         seq,
         index,
-        UNUSED,
+        other,
         SIZE,
     )
     return head + CHECKSUM.pack(zlib.crc32(head + payload)) + payload
@@ -50,13 +65,21 @@ def decode(packet: bytes, session: str, current: int):
     if len(packet) != DATAGRAM_SIZE:
         raise ValueError("length")
     magic, version, kind, sid, rnd, seq, index, other, size = HEADER.unpack_from(packet)
-    if magic != b"XC" or version != VERSION or kind != (1 if rnd == 0 else 2):
+    if (
+        magic != b"XC"
+        or version != VERSION
+        or kind not in ((1,) if rnd == 0 else (2, 3))
+    ):
         raise ValueError("type")
     if sid != int(session, 16):
         raise ValueError("session")
     if size != SIZE:
         raise ValueError("length")
-    if index not in ALL or other != UNUSED:
+    if (
+        index not in ALL
+        or (kind == 3 and not index < other < COUNT)
+        or (kind != 3 and other != UNUSED)
+    ):
         raise ValueError("block")
     payload = packet[-SIZE:]
     if CHECKSUM.unpack_from(packet, HEADER.size)[0] != zlib.crc32(
@@ -65,7 +88,7 @@ def decode(packet: bytes, session: str, current: int):
         raise ValueError("crc")
     if rnd != current:
         raise ValueError("late" if rnd < current else "future")
-    return seq, index, payload
+    return seq, (index, other) if kind == 3 else index, payload
 
 
 def bitmap(missing) -> str:
@@ -94,13 +117,31 @@ def validate_report(msg, previous, expected_digest):
     return missing
 
 
-def plan(reports: dict[str, set[int]], limit: int):
-    """每批取缺块并集，先补需要人数多的块，同分按块号升序。"""
+def plan(
+    reports: dict[str, set[int]], limit: int, strategy="baseline"
+) -> list[tuple[Block, list[str]]]:
+    """只读本轮快照。两块的缺失成员集合不相交时，全员都能立即解码。"""
+    if strategy not in STRATEGIES:
+        raise ValueError("未知重传策略")
     needed = {
-        i: [role for role, missing in reports.items() if i in missing]
+        i: {role for role, missing in reports.items() if i in missing}
         for i in set().union(*reports.values())
     }
-    return sorted(needed.items(), key=lambda pair: (-len(pair[1]), pair[0]))[:limit]
+    candidates = [((i,), roles) for i, roles in needed.items()]
+    if strategy == "idnc":
+        for a, b in combinations(sorted(needed), 2):
+            if needed[a].isdisjoint(needed[b]):
+                candidates.append(((a, b), needed[a] | needed[b]))
+    candidates.sort(key=lambda x: (-len(x[1]), len(x[0]), x[0]))
+    used = set()
+    batch = []
+    for indices, roles in candidates:
+        if len(batch) >= limit:
+            break
+        if used.isdisjoint(indices):
+            used.update(indices)
+            batch.append((indices[0] if len(indices) == 1 else indices, sorted(roles)))
+    return batch
 
 
 def remaining(deadline):

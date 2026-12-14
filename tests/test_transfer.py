@@ -31,14 +31,17 @@ def test_t01_multicast(net, tmp_path):
 def verified(session):
     result = session.run()
     assert result["ok"], result["reason"]
-    assert len({p["pid"] for p in result["processes"].values()}) == 3
+    assert (
+        len({p["pid"] for p in result["processes"].values()})
+        == len(session.members) + 1
+    )
     assert all(
         p["exitcode"] == 0 and p["finished"] for p in result["processes"].values()
     )
     assert result["udp_bytes"] == 796 * result["sent"]
     assert result["control_bytes"] == sum(
         e["size"]
-        for role in ("S", *MEMBERS)
+        for role in ("S", *session.members)
         for e in events(session.folder, role)
         if e["event"] == "control_in"
     )
@@ -132,3 +135,78 @@ def test_s03_stop_exit_restart(net, tmp_path, action):
         assert "接收端甲" in result["reason"]
     again = verified(Session(tmp_path, net, scenario="clean"))
     assert again["run"] != result["run"] and again["sent"] == 64
+
+
+@pytest.mark.parametrize("k", range(9))
+def test_coded_overlap(net, tmp_path, k):
+    session = Session(tmp_path, net, scenario="overlap", k=k, strategy="idnc")
+    result = verified(session)
+    assert result["sent"] == 72 and result["rounds"] == 1
+    assert result["original_repairs"] == k and result["xor_repairs"] == 8 - k
+    assert result["receivers"]["A"]["reports"][0]["bitmap"] == bitmap(range(8))
+    assert result["receivers"]["B"]["reports"][0]["bitmap"] == bitmap(
+        [*range(k), *range(8, 16 - k)]
+    )
+    for i, repair in enumerate(result["repairs"]):
+        assert repair["block"] == i
+        other = 8 + i - k if i >= k else None
+        assert repair["other"] == other
+        assert (
+            repair["expected"]
+            == repair["restored"]
+            == {"A": i, "B": other if i >= k else i}
+        )
+
+
+@pytest.mark.parametrize(
+    ("scenario", "strategy", "packets"),
+    [
+        ("conflict", "idnc", [(0, None), (1, None)]),
+        ("compatible", "baseline", [(0, None), (1, None), (2, None)]),
+        ("compatible", "idnc", [(0, 1), (2, None)]),
+    ],
+)
+def test_t10_t11_third_receiver(net, tmp_path, scenario, strategy, packets):
+    result = verified(Session(tmp_path, net, scenario=scenario, strategy=strategy))
+    assert len(result["receivers"]) == 3
+    assert [(r["block"], r["other"]) for r in result["repairs"]] == packets
+
+
+def test_t12_lost_xor(net, tmp_path):
+    result = verified(Session(tmp_path, net, scenario="xor_retry", strategy="idnc"))
+    first, second = result["repairs"]
+    assert first["expected"] == {"A": 0, "B": 1} and first["restored"] == {"B": 1}
+    assert (second["round"], second["block"], second["other"]) == (2, 0, None)
+    assert second["restored"] == {"A": 0}
+
+
+def test_compare_cancel(net, tmp_path):
+    from xorcast.comparison import Comparison
+
+    pair = Comparison(tmp_path, net, Timing(interval=0.025), scenario="complement")
+    thread = Thread(target=pair.run)
+    thread.start()
+    deadline = time.monotonic() + 5
+    while not pair.current.snapshot()["sent"]:
+        assert time.monotonic() < deadline
+        time.sleep(0.03)
+    pair.cancelled.set()
+    thread.join(5)
+    assert pair.result["status"] == "cancelled"
+    assert len(pair.sessions) == 1
+
+
+@pytest.mark.parametrize("scenario", ["random", "clean"])
+def test_three_member_pair(scenario, net, tmp_path):
+    from xorcast.comparison import Comparison
+
+    pair = Comparison(
+        tmp_path, net, Timing(), scenario=scenario, receivers=3, seed=50, reverse=True
+    )
+    result = pair.run()
+    assert result["ok"]
+    first, second = pair.sessions
+    assert first.config["strategy"] == "idnc"
+    assert first.config["losses"] == second.config["losses"]
+    if scenario == "clean":
+        assert result["repair_reduction"] is None
