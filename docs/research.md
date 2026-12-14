@@ -1,6 +1,6 @@
 # 多接收端可靠图像传输的 IDNC 调研
 
-[项目计划](PROJECT_PLAN.md) · [通信协议](protocol.md) · [验收与实验](experiments.md) · [交互算例](../network-projects.html#p2) · [BibTeX 题录](references.bib)
+[项目计划](PROJECT_PLAN.md) · [通信协议](protocol.md) · [验收与实验](experiments.md)
 
 整理于 2026 年 12 月 14 日。收录 7 篇论文、8 份 RFC 和 2 个开源项目。文中的 P1–P7 对应下方论文索引，T、E 编号沿用验收文档。
 
@@ -187,7 +187,7 @@ Mohammad S. Karim、Parastoo Sadeghi、Sameh Sorour、Neda Aboutorab。EURASIP J
 
 ## 7. 写开题报告时怎样使用
 
-可按以下顺序组织“相关工作”一节，作者与年份见上文，完整 DOI 和可导入题录见 [references.bib](references.bib)。
+可按以下顺序组织“相关工作”一节，作者、年份和论文链接见上文索引。需要 DOI 时以各论文条目为准。
 
 > 可靠组播可以通过接收端反馈识别丢失数据，并安排修复传输（RFC 5740）。Nguyen 等（2009）研究了将不同接收端丢失的包合并重发的方法。戴彬等（2011）利用图匹配寻找可组合的丢包。Yu 等（2015）区分了严格与广义即时可解码网络编码，并分别考察广播完成所需的传输次数与平均包解码时延。Su 等（2025）进一步研究了每份编码包最多包含两个原包的轻量级方案及其传输轮数。
 >

@@ -1,10 +1,15 @@
-[tools]
-texlive = "system"
-
 [tasks.build]
 description = "用 XeLaTeX 编译实验报告"
 run = """
+set -eu
+for tool in xelatex latexmk; do
+  command -v "$tool" >/dev/null || { echo "请安装包含 $tool 的 TeX Live" >&2; exit 1; }
+done
 mkdir -p build
 latexmk -xelatex -halt-on-error -interaction=nonstopmode -file-line-error -outdir=build -jobname=XORCast main.tex
-cp build/XORCast.pdf XORCast.pdf
+if [ -f ../../xorcast/__main__.py ]; then
+  cp build/XORCast.pdf ../../XORCast.pdf
+else
+  cp build/XORCast.pdf XORCast.pdf
+fi
 """

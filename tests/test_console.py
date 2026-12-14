@@ -1,5 +1,7 @@
+import csv
 import json
 from http.client import HTTPConnection
+from pathlib import Path
 from threading import Thread
 
 from xorcast.console import Console
@@ -133,6 +135,22 @@ def test_experiment_summary(net, tmp_path):
         try:
             result = request(server, "/api/experiments")
             assert len(result) == 13 and sum(int(row["pairs"]) for row in result) == 107
+            repository = Path(__file__).resolve().parents[1]
+            with (repository / "docs" / "results" / "groups.csv").open(
+                encoding="utf-8", newline=""
+            ) as stream:
+                assert result == list(csv.DictReader(stream))
+            assert (repository / "results" / "console.png").is_file()
+            assert (repository / "results" / "xorcast.gif").is_file()
+            assert (repository / "docs" / "results" / "E1.svg").is_file()
+            assert (repository / "XORCast.pdf").is_file()
+            from PIL import Image
+
+            with Image.open(repository / "results" / "xorcast.gif") as animation:
+                assert animation.n_frames == 17
+                assert animation.info["loop"] == 0
+            with Image.open(repository / "results" / "xorcast.png") as still:
+                assert still.size == (1280, 448)
             assert request(server, "/api/state")["status"] == "idle"
         finally:
             server.shutdown()

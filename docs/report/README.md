@@ -1,6 +1,6 @@
 # XORCast 实验报告
 
-[阅读 PDF](XORCast.pdf) · [LaTeX 主文件](main.tex)
+[阅读 PDF](../../XORCast.pdf) · [LaTeX 主文件](main.tex)
 
 本目录包含编译所需的全部项目文件，可整目录复制到其他机器。报告采用 A4 纸张，正文、公式、拓扑图、曲线与散点图均由 XeLaTeX 排版。
 
@@ -12,9 +12,9 @@
 mise run build
 ```
 
-`mise.toml` 使用系统 TeX Live。构建任务调用 latexmk 和 XeLaTeX，使用 ctex、xeCJK、PGFPlots 1.18、TikZ、Fandol 与 TeX Gyre 字体。已在 TeX Live 2026 上验证。首次在新目录运行时，按 mise 的配置检查提示确认本目录的构建任务。
+构建任务检查系统 PATH 中的 `latexmk` 和 `xelatex`，并使用 ctex、xeCJK、PGFPlots 1.18、TikZ、Fandol 与 TeX Gyre 字体。已在 TeX Live 2026 上验证。首次在新目录运行时，按 mise 的配置检查提示确认本目录的构建任务。
 
-编译产物为 `XORCast.pdf`，中间文件写入 `build/`。使用 LaTeX 编辑器时，将 `main.tex` 设为主文件，选择 XeLaTeX 并编译至交叉引用稳定。
+在本项目中编译会更新仓库根目录的 [XORCast.pdf](../../XORCast.pdf)。单独复制本目录时，PDF 会生成在 `main.tex` 旁边，中间文件写入 `build/`。使用 LaTeX 编辑器时，将 `main.tex` 设为主文件，选择 XeLaTeX 并编译至交叉引用稳定。
 
 ## 源文件
 
