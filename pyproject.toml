@@ -1,0 +1,16 @@
+[project]
+name = "xorcast"
+version = "0.1.0"
+description = "单机多接收端可靠图像组播实验"
+requires-python = ">=3.12"
+dependencies = ["pillow>=12"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9",
+    "ruff>=0.14",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

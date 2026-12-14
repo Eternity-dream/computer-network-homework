@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>图像组播 · XORCast</title>
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+<svg hidden aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="close-icon" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+  <symbol id="chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="receive" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/></symbol>
+</svg>
+<main>
+  <header>
+    <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+      <path d="M10 14 21 8M10 18l11 6"/>
+      <rect x="1" y="11" width="10" height="10" rx="3"/>
+      <rect x="21" y="1" width="10" height="10" rx="3"/>
+      <rect x="21" y="21" width="10" height="10" rx="3"/>
+    </svg>
+    <h1 tabindex="-1">图像组播</h1>
+    <span id="state" role="status" class="chip" hidden></span>
+    <button type="button" id="exit" class="icon end" aria-label="退出服务" title="退出服务" disabled>
+      <svg viewBox="0 0 24 24"><path d="M12 2v10M6 5a9 9 0 1 0 12 0"/></svg>
+    </button>
+  </header>
+  <p id="notice" role="alert" tabindex="-1" hidden></p>
+  <form id="settings" novalidate>
+    <section class="card">
+      <div class="row">
+        <span class="tile-icon"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="2"/><path d="m4 18 5-5 3 3 4-5 5 6"/></svg></span>
+        <div><h3 id="imageName">山湖日落</h3><small>128 × 128 px</small></div>
+        <button type="button" id="change" class="end" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24"><path d="M4 8h16l-4-4m4 12H4l4 4"/></svg>更换
+        </button>
+      </div>
+      <img class="cover" id="image" src="/alpine.png" alt="山湖日落">
+    </section>
+    <section>
+      <label for="scenario">丢包场景</label>
+      <div class="select">
+        <select id="scenario">
+          <option value="complement">互补缺块 · 各缺 8 块</option>
+          <option value="identical">完全重合 · 各缺 8 块</option>
+          <option value="overlap">自定义重合度</option>
+          <option value="single">甲缺 0 号块</option>
+          <option value="retry">甲再次丢失补包</option>
+          <option value="blackout">甲首轮全丢</option>
+          <option value="random">独立随机丢包</option>
+          <option value="clean">无丢包</option>
+        </select>
+        <svg><use href="#chevron"/></svg>
+      </div>
+      <div class="field" hidden>
+        <label for="k">共同缺块数</label>
+        <div class="select"><select id="k"></select><svg><use href="#chevron"/></svg></div>
+      </div>
+      <div class="field" hidden>
+        <label for="rate">丢包率 (%)</label>
+        <input id="rate" type="number" inputmode="numeric" required min="0" max="100" step="1" value="15" aria-describedby="rate-error">
+        <small id="rate-error" role="alert" hidden></small>
+      </div>
+      <div class="field" hidden>
+        <label for="seed">随机种子</label>
+        <input id="seed" type="number" inputmode="numeric" required step="1" value="42" aria-describedby="seed-error">
+        <small id="seed-error" role="alert" hidden></small>
+      </div>
+    </section>
+    <fieldset>
+      <legend>发送间隔</legend>
+      <div class="chips">
+        <label><input type="radio" name="interval" value="2"><span class="chip">2 ms</span></label>
+        <label><input type="radio" name="interval" value="20" checked><span class="chip">20 ms</span></label>
+        <label><input type="radio" name="interval" value="60"><span class="chip">60 ms</span></label>
+      </div>
+    </fieldset>
+  </form>
+
+  <div id="results" hidden>
+    <section class="card">
+      <div class="row">
+        <img id="source" width="56" height="56" alt="源图像">
+        <div><h3 id="preset"></h3><small id="selection"></small></div>
+        <button id="details" class="end" aria-haspopup="dialog">详情</button>
+      </div>
+      <dl id="metrics"></dl>
+    </section>
+
+    <section>
+      <div class="row">
+        <h2>接收进度</h2>
+        <div id="views" class="chips end" hidden>
+          <button class="chip" id="latest" aria-pressed="true">当前</button>
+          <button class="chip" id="first" aria-pressed="false">首轮</button>
+        </div>
+      </div>
+      <div id="nodes"></div>
+    </section>
+    <details id="feedback" class="card" hidden>
+      <summary>缺块记录<svg><use href="#chevron"/></svg></summary>
+      <div id="roundBox" class="select"><select id="round" aria-label="反馈轮次"></select><svg><use href="#chevron"/></svg></div>
+      <div id="matrix"></div>
+    </details>
+    <details id="repairs" class="card" hidden>
+      <summary>补发记录<svg><use href="#chevron"/></svg></summary>
+      <table>
+        <thead><tr><th>轮次</th><th>序号</th><th>块号</th><th>目标</th><th>已恢复</th></tr></thead>
+        <tbody id="log"></tbody>
+      </table>
+    </details>
+  </div>
+  <div class="actions">
+    <button id="reset" hidden>调整配置</button>
+    <button class="primary" id="start" type="submit" form="settings" disabled>
+      <svg viewBox="0 0 24 24"><path d="m21 3-7 18-4-7-7-4Zm0 0L10 14"/></svg>
+      <span id="startLabel">连接中</span>
+    </button>
+    <button class="primary" id="stop" hidden><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="3" fill="currentColor"/></svg>停止传输</button>
+  </div>
+</main>
+
+<template id="node">
+  <article class="card">
+    <div class="row">
+      <span class="tile-icon"><svg><use href="#receive"/></svg></span>
+      <h3></h3><span class="known end"></span>
+    </div>
+    <div class="preview row">
+      <img width="112" height="112" alt="" hidden>
+      <dl></dl>
+    </div>
+    <progress max="64" value="0"></progress>
+  </article>
+</template>
+<dialog id="sheet" aria-labelledby="sheetTitle">
+  <div class="row">
+    <h2 id="sheetTitle"></h2>
+    <button class="icon end" id="close" aria-label="关闭" autofocus><svg><use href="#close-icon"/></svg></button>
+  </div>
+  <div id="images" hidden>
+    <button data-image="alpine"><img src="/alpine.png" alt="">山湖日落</button>
+    <button data-image="spectrum"><img src="/spectrum.png" alt="">彩色校准图</button>
+  </div>
+  <div id="session" hidden></div>
+  <div id="confirm" class="row" hidden>
+    <button id="cancel">取消</button>
+    <button id="accept" class="primary"></button>
+  </div>
+</dialog>
+</body>
+</html>
