@@ -1,0 +1,10 @@
+[tools]
+texlive = "system"
+
+[tasks.build]
+description = "用 XeLaTeX 编译实验报告"
+run = """
+mkdir -p build
+latexmk -xelatex -halt-on-error -interaction=nonstopmode -file-line-error -outdir=build -jobname=XORCast main.tex
+cp build/XORCast.pdf XORCast.pdf
+"""

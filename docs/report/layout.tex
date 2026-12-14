@@ -1,0 +1,49 @@
+\definecolor{teal}{HTML}{205960}
+\definecolor{ink}{HTML}{1C3439}
+\definecolor{muted}{HTML}{4C6568}
+\definecolor{mint}{HTML}{E7F3EF}
+\definecolor{linegray}{HTML}{B8D2CF}
+\definecolor{rust}{HTML}{A64722}
+\setmainfont{TeX Gyre Pagella}
+\setsansfont{TeX Gyre Heros}[Scale=MatchLowercase]
+\setmonofont{Latin Modern Mono}[Scale=MatchLowercase]
+\linespread{1.15}
+\setlength{\parindent}{2em}
+\setlength{\parskip}{2pt}
+\setlength{\abovedisplayskip}{7pt}
+\setlength{\belowdisplayskip}{7pt}
+\setlength{\emergencystretch}{1em}
+\raggedbottom
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\sffamily\small\color{teal}\textbf{XORCast}\quad 网络系统实验报告}
+\fancyhead[R]{\sffamily\small\color{muted}多接收端可靠图像组播}
+\fancyfoot[L]{\sffamily\footnotesize\color{muted}网络编码与可靠传输\quad / \quad 2026 年 12 月 14 日}
+\fancyfoot[R]{\sffamily\small\color{teal}\thepage\quad / \quad\pageref*{lastpage}}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{linegray}\leaders\hrule height .6pt\hfill}}
+\ctexset{
+  section={format=\raggedright\sffamily\bfseries\color{teal}\fontsize{18}{24}\selectfont,
+    beforeskip=9pt,afterskip=9pt,aftername=\quad},
+  subsection={format=\raggedright\sffamily\bfseries\color{teal}\fontsize{13}{18}\selectfont,
+    beforeskip=10pt,afterskip=4pt,aftername=\quad}
+}
+\renewcommand{\figurename}{图}
+\renewcommand{\tablename}{表}
+\captionsetup{hypcap=false,font={small,sf},labelfont={bf,color=teal},labelsep=quad,skip=5pt}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcommand{\lead}[1]{\par\noindent{\sffamily\bfseries\color{teal}#1}\quad}
+\newcommand{\note}[1]{\par\smallskip\noindent{\sffamily\small\color{muted}#1\par}}
+\newcommand{\highlight}[1]{\par\medskip\noindent
+  \begingroup\setlength{\fboxsep}{10pt}\colorbox{mint}{%
+    \begin{minipage}{\dimexpr\linewidth-2\fboxsep\relax}\small #1\end{minipage}}\endgroup\par\medskip}
+\newenvironment{reporttable}[1]{\par\medskip\begingroup\centering\small
+  \renewcommand{\arraystretch}{1.18}\captionsetup{position=top}\captionof{table}{#1}%
+}{\par\endgroup\medskip}
+\pgfplotsset{report axis/.style={
+    width=.98\linewidth,height=68mm,axis lines=left,axis line style={draw=muted},
+    tick style={draw=none},tick label style={font=\sffamily\footnotesize,text=muted},
+    label style={font=\sffamily\small},ymajorgrids,grid style={draw=linegray,line width=.3pt},
+    legend style={draw=none,fill=none,font=\sffamily\small,at={(.5,1.03)},anchor=south,
+       legend columns=2,/tikz/every even column/.append style={column sep=14pt}},
+    legend cell align=left,clip=false
+}}

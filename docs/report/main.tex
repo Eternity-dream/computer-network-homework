@@ -1,0 +1,20 @@
+% !TeX program = xelatex
+\documentclass[UTF8,a4paper,zihao=-4,fontset=fandol,scheme=plain]{ctexart}
+\usepackage[left=24mm,right=24mm,top=24mm,bottom=23mm,headheight=24pt,headsep=7mm,footskip=11mm]{geometry}
+\usepackage{amsmath,amssymb,graphicx,booktabs,array,tabularx}
+\usepackage{fancyhdr,caption,xcolor}
+\usepackage{tikz,pgfplots}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\pgfplotsset{compat=1.18}
+\usepackage[unicode,hidelinks]{hyperref}
+\hypersetup{pdftitle={XORCast 多接收端可靠图像组播实验报告},
+  pdfsubject={普通去重重传与严格双块 IDNC 的成对实验},
+  pdfkeywords={可靠组播，图像传输，IDNC，反馈时延}}
+\input{layout}
+\begin{document}
+\color{ink}
+\input{principle}
+\input{method}
+\input{findings}
+\input{discussion}
+\end{document}

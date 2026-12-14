@@ -1,0 +1,111 @@
+\section{E1　缺块重合度如何影响补包数}
+甲固定缺失 0--7 号图块。乙与甲有 $k$ 个共同缺块，其余 $8-k$ 个缺块从 8 号起依次取值。
+每端均缺整图的 $12.5\%$，唯一变化的是两端缺块的交集。普通重传需要 $16-k$ 包，
+IDNC 发送 $k$ 个共同缺失的原块和 $8-k$ 个异或块，共 8 包。
+
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[report axis,height=70mm,
+  xlabel={共同缺块数 $k$},ylabel={补发包数},
+  xmin=-.35,xmax=8.35,ymin=7.4,ymax=16.6,xtick={0,...,8},ytick={8,10,...,16}]
+  \addplot[teal,thick,mark=none] coordinates {(0,16) (8,8)};
+  \addplot[rust,thick,dashed,mark=none] coordinates {(0,8) (8,8)};
+  \addplot[only marks,mark=*,mark size=1.8pt,teal,forget plot]
+    table[col sep=comma,x expr=\thisrow{k}+(\thisrow{repeat}-1)*.11-.12,y=ordinary]{data/E1.csv};
+  \addplot[only marks,mark=square,mark size=2.2pt,rust,forget plot]
+    table[col sep=comma,x expr=\thisrow{k}+(\thisrow{repeat}-1)*.11+.12,y=idnc]{data/E1.csv};
+  \legend{普通重传,严格双块 IDNC}
+\end{axis}
+\end{tikzpicture}
+\captionof{figure}{理论线与 54 场实测值。每档 3 对，实测点沿横向错开以显示重复次数。}
+\end{center}
+
+\begin{reporttable}{实测补包构成与节省量。字节和时间均按普通重传减去 IDNC 计算。}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}crrrrrr@{}}
+\toprule
+ & 普通重传 & \multicolumn{2}{c}{IDNC 补包构成} & 补包降幅 & 节省字节 & 平均节时\\
+\cmidrule(lr){3-4}
+$k$ & 原块（包） & 原块 & 异或块 & （\%） & （B） & （ms）\\
+\midrule
+0 & 16 & 0 & 8 & 50.0 & 6\,370 & 18.20\\
+1 & 15 & 1 & 7 & 46.7 & 5\,574 & 14.69\\
+2 & 14 & 2 & 6 & 42.9 & 4\,778 & 14.43\\
+3 & 13 & 3 & 5 & 38.5 & 3\,982 & 11.12\\
+4 & 12 & 4 & 4 & 33.3 & 3\,186 & 8.70\\
+5 & 11 & 5 & 3 & 27.3 & 2\,390 & 7.39\\
+6 & 10 & 6 & 2 & 20.0 & 1\,594 & 5.49\\
+7 &  9 & 7 & 1 & 11.1 & 796 & 1.43\\
+8 &  8 & 8 & 0 & 0.0 & 0 & 0.41\\
+\bottomrule
+\end{tabular*}
+\end{reporttable}
+
+\subsection{从补包降幅到整场流量}
+完全互补时，补包从 16 减到 8，降幅为 50\%。计入 64 个首发包，
+数据包总数从 80 减到 72，降幅为 10\%。节省的 UDP 应用数据为 $8\times796=6\,368$ 字节。
+两份轮次通知的补包数各少一位，控制消息再少 2 字节。
+总量从 65\,884 降至 59\,514 字节。
+
+完全重合时，每个共同缺块只需组播一次。
+两种策略发送的包数、字节和轮次完全相同。三次配对中 0.41\,ms 的平均时间差，
+不足以判断哪种策略更快。
+\clearpage
+
+\section{E2　补包也丢失时的传输收益}
+每档 20 对均通过校验。丢包率从 5\% 升至 30\% 时，平均每场节省的补包数
+从 1.90 增至 16.20。下表分别列出两种策略的发送开销，所有均值都包含无需补发的场次。
+
+\begin{reporttable}{随机丢包下的平均发送开销}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+模拟 & \multicolumn{2}{c}{补发包数} & \multicolumn{2}{c}{控制消息（B）} & \multicolumn{2}{c}{应用层合计（B）}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+丢包率 & 普通 & IDNC & 普通 & IDNC & 普通 & IDNC\\
+\midrule
+0\%  & 0.00 & 0.00 & 1\,664.00 & 1\,664.00 & 52\,608.00 & 52\,608.00\\
+5\%  & 6.50 & 4.60 & 2\,413.30 & 2\,415.95 & 58\,531.30 & 57\,021.55\\
+15\% & 18.80 & 12.95 & 3\,026.75 & 2\,951.35 & 68\,935.55 & 64\,203.55\\
+30\% & 48.70 & 32.50 & 4\,560.25 & 4\,283.70 & 94\,269.45 & 81\,097.70\\
+\bottomrule
+\end{tabular*}
+\end{reporttable}
+
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[report axis,height=70mm,
+  xlabel={每个接收端的模拟丢包率},ylabel={全员完成时间（ms）},
+  xmin=-.48,xmax=3.48,ymin=120,ymax=650,xtick={0,1,2,3},xticklabels={0\%,5\%,15\%,30\%},
+  ytick={150,250,...,650}]
+  \addplot[only marks,teal,mark=o,mark size=1.8pt]
+    table[col sep=comma,x expr=\thisrow{level}-.19+(\thisrow{seed}-9.5)*.014,y=ordinary]{data/E2.csv};
+  \addplot[only marks,rust,mark=square,mark size=1.6pt]
+    table[col sep=comma,x expr=\thisrow{level}+.19+(\thisrow{seed}-9.5)*.014,y=idnc]{data/E2.csv};
+  \addplot[teal,only marks,mark=|,mark size=12pt,mark options={rotate=90,line width=1.6pt},forget plot]
+    coordinates {(-.19,173.383)(.81,220.95)(1.81,279.726)(2.81,435.888)};
+  \addplot[rust,only marks,mark=|,mark size=12pt,mark options={rotate=90,line width=1.6pt},forget plot]
+    coordinates {(.19,173.026)(1.19,216.061)(2.19,270.766)(3.19,395.482)};
+  \legend{普通重传,严格双块 IDNC}
+\end{axis}
+\end{tikzpicture}
+\captionof{figure}{160 场的全员完成时间。每个空心点代表一场，短横线表示组内中位数。}
+\end{center}
+
+\begin{reporttable}{全员完成时间分布与成对差值，时间单位为毫秒}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+模拟 & \multicolumn{2}{c}{中位数} & \multicolumn{2}{c}{第 95 百分位数} & 平均 & IDNC\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+丢包率 & 普通 & IDNC & 普通 & IDNC & $\Delta T$ & 更快的对数\\
+\midrule
+0\%  & 173.38 & 173.03 & 177.15 & 175.84 & 0.12 & 13/20\\
+5\%  & 220.95 & 216.06 & 262.38 & 256.25 & 4.02 & 16/20\\
+15\% & 279.73 & 270.77 & 356.31 & 315.34 & 16.59 & 15/20\\
+30\% & 435.89 & 395.48 & 507.25 & 452.55 & 50.08 & 14/20\\
+\bottomrule
+\end{tabular*}
+\end{reporttable}
+
+30\% 档的应用层总字节平均减少 13.97\%，每场节省 13\,171.75 字节，
+包括 276.55 字节控制开销。第 95 百分位数在有序样本范围内按线性插值计算。
+每档仅 20 对，尾部统计对个别慢样本敏感。
+\clearpage

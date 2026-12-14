@@ -1,0 +1,56 @@
+\section{讨论与结论}
+\subsection{少发包为什么有时反而更慢}
+30\% 丢包率下的 20 对实验中，IDNC 每次都少发了包，但只有 14 对更快。
+在其余 6 对中，IDNC 比普通策略多经历了 1 或 2 轮补发。为计算反馈等待，
+从发送日志中取每轮首份 \texttt{ROUND\_END} 发出至最后一份 \texttt{REPORT}
+收到的时间差，包含首轮并按场次求和。
+
+\begin{reporttable}{30\% 丢包率下，IDNC 少发包却更慢的全部样本}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrrrrr@{}}
+\toprule
+ & 减少的 & \multicolumn{2}{c}{补发轮次} & \multicolumn{2}{c}{累计反馈等待（ms）} & 额外耗时\\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}
+种子 & 包数 & 普通 & IDNC & 普通 & IDNC & （ms）\\
+\midrule
+4  & 8  & 3 & 5 & 131.31 & 193.90 & 47.22\\
+9  & 15 & 5 & 6 & 193.97 & 225.90 & 0.91\\
+10 & 18 & 4 & 6 & 158.46 & 224.51 & 36.84\\
+12 & 12 & 4 & 6 & 158.69 & 226.22 & 41.61\\
+14 & 13 & 4 & 5 & 158.04 & 194.27 & 8.21\\
+19 & 7  & 4 & 5 & 167.41 & 193.19 & 11.29\\
+\bottomrule
+\end{tabular*}
+\end{reporttable}
+
+以种子 4 为例，补包数由 29 降至 21，按每包 2\,ms 的间隔估算可节约约 16\,ms。
+两轮额外反馈使累计等待增加 62.59\,ms，调度时间仅从 0.095\,ms 增至 0.316\,ms。
+实际完成时间由 335.62\,ms 增至 382.84\,ms，差异主要来自反馈等待。
+
+\subsection{适用范围}
+本实验在独立接收进程中模拟数据报丢失，测量本机应用层流量和等待时间。
+无线接入点可能把组播转换为多份单播\cite{rfc}，评估真实无线环境下的空口开销还需链路测量。
+此外，三端实验验证了冲突判断，正式性能结果来自双端配对，不能由此推断更多接收端下的最优调度。
+
+\highlight{\textbf{结论}\quad
+两端丢包率相同时，缺块重合度决定了无损补发能够节省多少包。
+在首发和补发均可能丢失时，编码仍能降低本组实验的平均流量，但单次完成时间还取决于反馈轮数。
+评价重传策略应同时观察总字节、全员完成时间和完整恢复率。}
+
+\begingroup
+\small
+\renewcommand{\refname}{参考文献}
+\begin{thebibliography}{9}
+\setlength{\itemsep}{1pt}
+\bibitem{nguyen} Nguyen D, Tran T, Nguyen T, Bose B.
+\href{https://ieeexplore.ieee.org/document/4549741}{Wireless broadcast using network coding}.
+IEEE Transactions on Vehicular Technology, 2009, 58(2), 914--925.
+\bibitem{yu} Yu M, Sadeghi P, Aboutorab N.
+\href{https://doi.org/10.1186/s13634-015-0279-x}{Performance characterization and transmission schemes for instantly decodable network coding in wireless broadcast}.
+EURASIP Journal on Advances in Signal Processing, 2015, 94.
+\bibitem{su} Su R, Sun Q T, Wang L, et al.
+\href{https://ieeexplore.ieee.org/document/10604838}{Lightweight instantly decodable network coding: Performance analysis and algorithm design}.
+IEEE Transactions on Communications, 2025, 73(1), 317--331.
+\bibitem{rfc} IETF. \href{https://www.rfc-editor.org/rfc/rfc9119.html}{RFC 9119, Multicast Considerations over IEEE 802 Wireless Media}. 2021, Section 4.6.2.
+\end{thebibliography}
+\endgroup
+\label{lastpage}

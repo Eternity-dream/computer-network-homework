@@ -1,0 +1,104 @@
+\section{传输系统与调度方法}
+\subsection{单机多进程拓扑}
+控制台为每场实验启动一个发送进程和两个或三个独立接收进程。每个接收端自行入组，
+从空缓存开始，只通过 UDP 获取图块。发送端只读源图和实际反馈，无法从调度接口获取丢弃清单。
+进程管理器保存每端产生的图像、位图和事件日志。
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm,>=Stealth, font=\small\sffamily,
+box/.style={rounded corners=3pt,draw=teal,fill=mint,align=center,minimum height=9mm,minimum width=27mm},
+flow/.style={->,draw=teal,line width=1pt}, feedback/.style={->,draw=rust,densely dashed,line width=.85pt}]
+\node[box,minimum height=18mm] (s) at (0,0) {发送进程\\图块与调度};
+\node[box] (a) at (10,1.5) {接收端甲};
+\node[box] (b) at (10,0) {接收端乙};
+\node[box] (c) at (10,-1.5) {接收端丙（可选）};
+\draw[draw=teal,line width=1pt] (s.east)--(6,0);
+\foreach \receiver in {a,b,c}{
+  \draw[flow] (6,0)|-(\receiver.west);
+}
+\fill[teal] (6,0) circle (2.5pt);
+\node[above,text=teal] at (3.7,.08) {UDP 组播图块};
+\draw[feedback] (a.north) -- ++(0,.35) -| (s.north);
+\draw[feedback] (b.south) -- ++(0,-.30) -| (4,-1.3) -| ([xshift=7mm]s.south);
+\draw[feedback] (c.south) -- ++(0,-.35) -| (s.south);
+\node[fill=white,text=rust] at (4.7,2.3) {各端独立 TCP 反馈};
+\end{tikzpicture}\par\vspace{3pt}
+\captionof{figure}{发送端每个数据报只发一次，独立控制连接保留每个成员的缺块状态。}
+\end{center}
+
+\subsection{数据报与完整性校验}
+发送端把输入转换为 $128\times128$ 的 8 位三通道 RGB 像素，按空间位置切成
+$8\times8$ 块。每块有 $16\times16\times3=768$ 字节，块号从左到右、从上到下编号为 0--63。
+原块和异或块都使用相同的 28 字节头部，UDP 应用数据报均为 796 字节。
+\begin{reporttable}{UDP 应用数据报布局，按网络字节序排列}
+\begin{tabularx}{\linewidth}{@{}lrY@{}}
+\toprule
+字段 & 字节 & 接收端用途\\\midrule
+魔数、版本、类型 & 4 & 区分首发原块、补发原块与两块异或\\
+会话、轮次、序号 & 14 & 隔离不同会话，识别旧轮迟到包，关联收发日志\\
+两个块号、负载长度 & 6 & 定位图块，异或时核对两个块号的顺序和范围\\
+CRC-32 & 4 & 校验前 24 字节头部与 768 字节负载\\
+数据负载 & 768 & 原块像素或两个原块逐字节异或的结果\\
+\bottomrule
+\end{tabularx}
+\end{reporttable}
+
+\subsection{反馈与补发}
+全员就绪后，发送端依次组播 64 个原块。首发和每轮补发结束时，
+发送端通过 TCP 通知各端收尾。接收端再等 30\,ms，冻结当前状态，
+用 8 字节位图报告全部缺块。控制报文将位图编码成 16 个十六进制字符。
+若整轮 UDP 全丢，接收端仍能凭收尾通知报告缺失。
+
+原块按需求人数从多到少排列。IDNC 同时考虑两个均有人缺失、且没有成员同时缺失的图块\cite{yu,su}。
+调度器先选能立即帮助最多成员的候选，同分时优先原块，再按块号字典序选择。
+每批最多 16 包，同一原块只参与一次。下一轮根据新反馈重新决策。
+若某端同时缺少两个参与块，它会记录不可解并丢弃该包，保留当前缺块集合。
+\clearpage
+
+\section{实验条件与正确性验证}
+\subsection{变量与对照设置}
+实验在 WSL2 的 Linux 6.18.58.1 上运行，使用 Python 3.12.16。组播出接口和入组接口
+均选用本机回环地址，组地址为 \texttt{239.255.42.99}，TTL 为 0。
+接收进程在收到数据报后、写入图块缓存前执行模拟丢弃。控制消息不注入丢失。
+两种策略使用同一张图、同一成员名单和同一组时序参数。
+
+\begin{reporttable}{两组正式实验的设计}
+\begin{tabularx}{\linewidth}{@{}lYrr@{}}
+\toprule
+实验 & 条件与重复方式 & 配对数 & 运行数\\\midrule
+E1\quad 缺块重合度 & 各缺 8 块，重合 $k=0,\dots,8$ 块。每档 3 对，补发无损。&27&54\\
+E2\quad 随机丢包 & 每端独立以 0\%、5\%、15\%、30\% 的概率丢弃首发和补发数据报。每档 20 对。&80&160\\
+\bottomrule
+\end{tabularx}
+\end{reporttable}
+
+每对按相同预设串行运行两场，交替安排先运行的策略。E2 以种子 0--19、
+接收端、发送阶段及该阶段的发送位置生成丢弃决定。两种策略在同一位置面对相同的丢弃决定，
+补包内容和总次数可以不同。正式实验关闭逐包预览，首发与补发均按 2\,ms 间隔发送。
+
+\subsection{指标口径}
+\lead{完成条件}所有固定成员都报告零缺块，且按整图像素行顺序计算的 SHA-256 与发送端相同。
+控制连接中断、等待反馈超过 2\,s、补发 20 轮仍未完成或总耗时达到 30\,s 均记为失败。
+
+\lead{发送开销}每次组播计一个包。设 $N$ 为补包数，$C$ 为双向 TCP 控制消息总字节，
+则应用层总量为 $B=796(64+N)+C$。$C$ 从登记到结束通知逐条累计，含行尾。
+不计 IP、UDP、TCP 首部、链路层和页面开销。
+
+\lead{完成时间}采用发送进程的单调时钟，从首次发包前计到收齐最后一份正确摘要报告。
+定义 $\Delta T=T_{\text{普通}}-T_{\mathrm{IDNC}}$，正值表示编码更快。
+失败计入完成率，时间差仅比较双方成功且条件匹配的样本。
+
+
+\begin{reporttable}{功能测试与演示结果}
+\begin{tabularx}{\linewidth}{@{}lY@{}}
+\toprule
+用例 & 观察结果\\\midrule
+T01--T02 & 100 次组播，两端各收齐 100 个序号。无损图像传输零补发，像素一致。\\
+T03--T09 & 重复、损坏、迟到包未污染已确认图块。首轮全丢可分 4 轮补齐。超时、断连和摘要错误正确报错。\\
+T10--T11 & 丙同时缺 0、1 时发两个原块。丙只缺 2 时，发 $P_0\oplus P_1$ 和 $P_2$。\\
+T12 & 甲丢失异或补包，乙恢复 1 号。下一轮补发 0 号后，甲乙均通过校验。\\
+S01--S05 & 冷启动、重连与回放通过。仅用回环接口就能演示并同端口重启。\\
+\bottomrule
+\end{tabularx}
+\end{reporttable}
+\note{正式实验的采集版本为 \texttt{e96ea0f}，批次为 \texttt{20261214-212553-f41cb7940ce408db}。}
+\clearpage

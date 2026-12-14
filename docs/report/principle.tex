@@ -1,0 +1,41 @@
+\pdfbookmark[1]{摘要}{abstract}
+\noindent{\sffamily\bfseries\color{teal}\fontsize{24}{32}\selectfont
+多接收端可靠图像组播实验\par}
+\noindent{\sffamily\color{muted}\fontsize{14}{20}\selectfont
+去重原块重传与即时可解码网络编码的对照研究\par}
+\highlight{\textbf{摘要}\quad
+两名接收者各缺 8 个图块时，一次组播可以同时补回几个不同的图块？
+本实验用独立进程分别重建图像，对比普通重传与严格双块即时可解码网络编码（IDNC）。
+在 107 对共 214 场单机实验中，所有接收端均通过整图校验。
+当两端缺块完全互补且补包无损时，编码将补包数从 16 降至 8。完全重合时，两种策略都只需 8 包。
+在 30\% 模拟丢包率下，IDNC 平均少用 50.08\,ms，但有 6 对样本因补发轮次增加而更慢。}
+\lead{关键词}可靠组播，图像传输，网络编码，缺块重合度，反馈时延\par\medskip
+\section{研究问题与编码原理}
+\subsection{一次组播如何补回两个不同的图块}
+图~\ref{fig:tiles} 中，甲丢失第一行，乙丢失第二行。图块 $P_0$ 和 $P_8$ 长度相同，
+甲持有 $P_8$，乙持有 $P_0$。发送端组播一次 $X=P_0\oplus P_8$，
+甲计算 $X\oplus P_8=P_0$，乙计算 $X\oplus P_0=P_8$。
+两端均能立即恢复一个图块，无需等待后续编码包\cite{nguyen,yu}。
+
+\begin{center}
+\begin{tabular*}{.94\linewidth}{@{\extracolsep{\fill}}ccc@{}}
+\includegraphics[width=37mm]{figures/A-0.png}&
+\includegraphics[width=37mm]{figures/B-0.png}&
+\includegraphics[width=37mm]{figures/A.png}\\[-1pt]
+\small 甲缺 0--7 号 & \small 乙缺 8--15 号 & \small 补齐后的甲端图像
+\end{tabular*}
+\captionof{figure}{互补缺块场景的接收端快照。叉号标出首轮缺失的图块。}\label{fig:tiles}
+\end{center}
+
+\subsection{共同缺块决定可节省的包数}
+设甲、乙的缺块集合分别为 $M_A,M_B$，大小为 $a,b$，交集大小为 $k$。
+普通策略合并两端请求，每个缺块只组播一次。两端同时缺失的块需要单独发送，
+其余块可在两端各自独有的缺块中一一配对。反馈准确且补包全部送达时，
+\begin{align*}
+N_{\text{普通}} &= |M_A\cup M_B|=a+b-k,\\
+N_{\mathrm{IDNC}} &= k+\max(a-k,b-k)=\max(a,b),\\
+\Delta N &= N_{\text{普通}}-N_{\mathrm{IDNC}}=\min(a,b)-k.
+\end{align*}
+每个补包在同一端至多恢复一块，所以缺块较多的一端至少需要 $\max(a,b)$ 包。
+上述构造在双端条件下达到这个下界。三端及以上还要逐端检查冲突。
+\clearpage
