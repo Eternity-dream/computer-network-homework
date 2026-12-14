@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 490" font-family="Inter,system-ui,sans-serif" fill="#203b40">
+<title>E1　共同缺块越多，可节省的补包越少</title>
+<rect width="840" height="490" rx="16" fill="#f4f8f6"/>
+<text x="32" y="42" font-size="23" text-anchor="start" font-weight="600">E1　共同缺块越多，可节省的补包越少</text>
+<text x="32" y="74" font-size="15" text-anchor="start" font-weight="400">线表示理论值，点表示实测值。每档 3 对，重复点沿水平方向错开。</text>
+<text x="32" y="112" font-size="14" text-anchor="start" font-weight="400">补包数</text>
+<circle cx="600" cy="38" r="4" stroke="#2d5b63" fill="white" stroke-width="2"/>
+<text x="614" y="43" font-size="15" text-anchor="start" font-weight="400">普通重传</text>
+<circle cx="725" cy="38" r="4" stroke="#ac582c" fill="white" stroke-width="2"/>
+<text x="739" y="43" font-size="15" text-anchor="start" font-weight="400">IDNC</text>
+<text x="64" y="415" font-size="14" text-anchor="end" font-weight="400">8</text>
+<path d="M76 410 L808 410" stroke="#d3e2de" stroke-width="1"/>
+<text x="64" y="351" font-size="14" text-anchor="end" font-weight="400">10</text>
+<path d="M76 346 L808 346" stroke="#d3e2de" stroke-width="1"/>
+<text x="64" y="287" font-size="14" text-anchor="end" font-weight="400">12</text>
+<path d="M76 282 L808 282" stroke="#d3e2de" stroke-width="1"/>
+<text x="64" y="223" font-size="14" text-anchor="end" font-weight="400">14</text>
+<path d="M76 218 L808 218" stroke="#d3e2de" stroke-width="1"/>
+<text x="64" y="159" font-size="14" text-anchor="end" font-weight="400">16</text>
+<path d="M76 154 L808 154" stroke="#d3e2de" stroke-width="1"/>
+<path d="M112 154 L768 410" stroke="#2d5b63" stroke-width="2"/>
+<path d="M112 410 L768 410" stroke="#ac582c" stroke-width="2"/>
+<text x="112" y="447" font-size="15" text-anchor="middle" font-weight="400">0</text>
+<text x="194" y="447" font-size="15" text-anchor="middle" font-weight="400">1</text>
+<text x="276" y="447" font-size="15" text-anchor="middle" font-weight="400">2</text>
+<text x="358" y="447" font-size="15" text-anchor="middle" font-weight="400">3</text>
+<text x="440" y="447" font-size="15" text-anchor="middle" font-weight="400">4</text>
+<text x="522" y="447" font-size="15" text-anchor="middle" font-weight="400">5</text>
+<text x="604" y="447" font-size="15" text-anchor="middle" font-weight="400">6</text>
+<text x="686" y="447" font-size="15" text-anchor="middle" font-weight="400">7</text>
+<text x="768" y="447" font-size="15" text-anchor="middle" font-weight="400">8</text>
+<circle cx="90" cy="154" r="4" stroke="#2d5b63" fill="white" stroke-width="2"/>
+<circle cx="114" cy="410" r="4" stroke="#ac582c" fill="white" stroke-width="2"/>
+<circle cx="100" cy="154" r="4" stroke="#2d5b63" fill="white" stroke-width="2"/>
+<circle cx="124" cy="410" r="4" stroke="#ac582c" fill="white" stroke-width="2"/>
+<circle cx="110" cy="154" r="4" stroke="#2d5b63" fill="white" stroke-width="2"/>
+<circle cx="134" cy="410" r="4" stroke="#ac582c" fill="white" stroke-width="2"/>
+<circle cx="172" cy="186" r="4" stroke="#2d5b63" fill="white" stroke-width="2"/>
+<circle cx="196" cy="410" r="4" stroke="#ac582c" fill="white" stroke-width="2"/>
+<circle cx="182" cy="186" r="4" stroke="#2d5b63" fill="white" stroke-width="2"/>
+<circle cx="206" cy="410" r="4" stroke="#ac582c" fill="white" stroke-width="2"/>
+<circle cx="192" cy="186" r="4" stroke="#2d5b63" fill="white" stroke-width="2"/>
+<circle cx="216" cy="410" r="4" stroke="#ac582c" fill="white" stroke-width="2"/>
+<circle cx="254" cy="218" r="4" stroke="#2d5b63" fill="white" stroke-width="2"/>
+<circle cx="278" cy="410" r="4" stroke="#ac582c" fill="white" stroke-width="2"/>
+<circle cx="264" cy="218" r="4" stroke="#2d5b63" fill="white" stroke-width="2"/>
+<circle cx="288" cy="410" r="4" stroke="#ac582c" fill="white" stroke-width="2"/>
+<circle cx="274" cy="218" r="4" stroke="#2d5b63" fill="white" stroke-width="2"/>
+<circle cx="298" cy="410" r="4" stroke="#ac582c" fill="white" stroke-width="2"/>
+<circle cx="336" cy="250" r="4" stroke="#2d5b63" fill="white" stroke-width="2"/>
+<circle cx="360" cy="410" r="4" stroke="#ac582c" fill="white" stroke-width="2"/>
+<circle cx="346" cy="250" r="4" stroke="#2d5b63" fill="white" stroke-width="2"/>
+<circle cx="370" cy="410" r="4" stroke="#ac582c" fill="white" stroke-width="2"/>
+<circle cx="356" cy="250" r="4" stroke="#2d5b63" fill="white" stroke-width="2"/>
+<circle cx="380" cy="410" r="4" stroke="#ac582c" fill="white" stroke-width="2"/>
+<circle cx="418" cy="282" r="4" stroke="#2d5b63" fill="white" stroke-width="2"/>
+<circle cx="442" cy="410" r="4" stroke="#ac582c" fill="white" stroke-width="2"/>
+<circle cx="428" cy="282" r="4" stroke="#2d5b63" fill="white" stroke-width="2"/>
+<circle cx="452" cy="410" r="4" stroke="#ac582c" fill="white" stroke-width="2"/>
+<circle cx="438" cy="282" r="4" stroke="#2d5b63" fill="white" stroke-width="2"/>
+<circle cx="462" cy="410" r="4" stroke="#ac582c" fill="white" stroke-width="2"/>
+<circle cx="500" cy="314" r="4" stroke="#2d5b63" fill="white" stroke-width="2"/>
+<circle cx="524" cy="410" r="4" stroke="#ac582c" fill="white" stroke-width="2"/>
+<circle cx="510" cy="314" r="4" stroke="#2d5b63" fill="white" stroke-width="2"/>
+<circle cx="534" cy="410" r="4" stroke="#ac582c" fill="white" stroke-width="2"/>
+<circle cx="520" cy="314" r="4" stroke="#2d5b63" fill="white" stroke-width="2"/>
+<circle cx="544" cy="410" r="4" stroke="#ac582c" fill="white" stroke-width="2"/>
+<circle cx="582" cy="346" r="4" stroke="#2d5b63" fill="white" stroke-width="2"/>
+<circle cx="606" cy="410" r="4" stroke="#ac582c" fill="white" stroke-width="2"/>
+<circle cx="592" cy="346" r="4" stroke="#2d5b63" fill="white" stroke-width="2"/>
+<circle cx="616" cy="410" r="4" stroke="#ac582c" fill="white" stroke-width="2"/>
+<circle cx="602" cy="346" r="4" stroke="#2d5b63" fill="white" stroke-width="2"/>
+<circle cx="626" cy="410" r="4" stroke="#ac582c" fill="white" stroke-width="2"/>
+<circle cx="664" cy="378" r="4" stroke="#2d5b63" fill="white" stroke-width="2"/>
+<circle cx="688" cy="410" r="4" stroke="#ac582c" fill="white" stroke-width="2"/>
+<circle cx="674" cy="378" r="4" stroke="#2d5b63" fill="white" stroke-width="2"/>
+<circle cx="698" cy="410" r="4" stroke="#ac582c" fill="white" stroke-width="2"/>
+<circle cx="684" cy="378" r="4" stroke="#2d5b63" fill="white" stroke-width="2"/>
+<circle cx="708" cy="410" r="4" stroke="#ac582c" fill="white" stroke-width="2"/>
+<circle cx="746" cy="410" r="4" stroke="#2d5b63" fill="white" stroke-width="2"/>
+<circle cx="770" cy="410" r="4" stroke="#ac582c" fill="white" stroke-width="2"/>
+<circle cx="756" cy="410" r="4" stroke="#2d5b63" fill="white" stroke-width="2"/>
+<circle cx="780" cy="410" r="4" stroke="#ac582c" fill="white" stroke-width="2"/>
+<circle cx="766" cy="410" r="4" stroke="#2d5b63" fill="white" stroke-width="2"/>
+<circle cx="790" cy="410" r="4" stroke="#ac582c" fill="white" stroke-width="2"/>
+<text x="440" y="477" font-size="15" text-anchor="middle" font-weight="400">共同缺块数 k</text>
+</svg>

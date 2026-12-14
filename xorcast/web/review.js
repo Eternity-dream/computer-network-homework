@@ -74,6 +74,34 @@ for (const button of byId("switchRun").querySelectorAll("button")) {
   };
 }
 
+function showExperiments(groups) {
+  const picker = byId("condition");
+  picker.replaceChildren();
+  for (const group of groups) {
+    const name = group.group === "E1" ? "共同缺 " + group.k + " 块" : "随机丢包 " + Math.round(group.rate * 100) + "%";
+    picker.add(new Option(group.group + " · " + name + " · " + group.valid + " 对"));
+  }
+  picker.onchange = () => {
+    const group = groups[picker.selectedIndex];
+    const table = byId("measurements");
+    table.replaceChildren();
+    for (const [label,key] of [["成功场次","success"],["平均补发包数","repairs"],["平均补发轮次","rounds"],
+      ["平均总字节","total_bytes"],["平均控制字节","control_bytes"],["耗时中位数","p50_ms"],["耗时 P95","p95_ms"]]) {
+      const row = table.insertRow();
+      row.append(element("th", label));
+      for (const strategy of ["baseline","idnc"]) {
+        const value = Number(group[strategy + "_" + key]).toLocaleString("zh-CN",{maximumFractionDigits:2});
+        const unit = key === "success" ? "/" + group.pairs : key.endsWith("_ms") ? " ms" : "";
+        row.insertCell().textContent = value + unit;
+      }
+    }
+  };
+  picker.onchange();
+  openSheet("experiments", "批量实验");
+  picker.focus();
+}
+
+byId("records").onclick = () => openSheet("archive", "历史记录");
 byId("history").onclick = async () => {
   const list = byId("archive");
   list.textContent = "读取中…";
@@ -82,7 +110,17 @@ byId("history").onclick = async () => {
     const response = await fetch("/api/history");
     if (!response.ok) throw new Error();
     const items = await response.json();
-    list.textContent = items.length ? "" : "暂无记录";
+    list.replaceChildren();
+    const measurements = await fetch("/api/experiments");
+    if (measurements.ok) {
+      const groups = await measurements.json();
+      const count = groups.reduce((sum, row) => sum + 2 * Number(row.pairs), 0);
+      const button = element("button", "E1 / E2 · 批量实验");
+      button.append(element("small", "2026/12/14 · " + count + " 场"));
+      button.onclick = () => showExperiments(groups);
+      list.append(button);
+    }
+    if (!list.childElementCount && !items.length) list.textContent = "暂无记录";
     for (const item of items) {
       const button = element("button", scenarioName(item) + " · " + strategies[item.strategy]);
       const stamp = item.run;

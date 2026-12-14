@@ -159,9 +159,10 @@ function drawDetails() {
 
 function openSheet(panel, title) {
   text("sheetTitle", title);
-  for (const id of ["images", "session", "confirm", "archive", "player"]) byId(id).hidden = id !== panel;
+  for (const id of ["images", "session", "confirm", "archive", "player", "experiments"]) byId(id).hidden = id !== panel;
   byId("close").hidden = panel === "confirm";
-  sheet.showModal();
+  if (!sheet.open) sheet.showModal();
+  else byId("close").focus();
   sheet.scrollTop = 0;
   if (panel === "confirm") byId("cancel").focus();
 }

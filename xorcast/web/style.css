@@ -186,14 +186,15 @@ body:has(dialog[open]) { overflow: hidden }
   .primary:enabled:active { transform: none }
 }
 
-#comparison :is(th, td):not(:first-child) { text-align: right }
+:is(#comparison, #experiments) :is(th, td):not(:first-child) { text-align: right }
+#records { margin: 16px auto 0 }
 #comparison thead th { color: var(--color-deep-teal); font-weight: 600 }
 #comparison tbody tr:first-child td { font-size: var(--text-body-lg); font-weight: 600 }
 #reviewTools { margin-top: 16px; gap: 8px; flex-wrap: wrap }
 #switchRun .chip { margin-left: auto }
 #switchRun .chip[aria-pressed=true] { background: var(--color-mint) }
 #saving { color: var(--color-deep-teal); font-weight: 500 }
-#comparison tbody tr:last-child th { border: 0 }
+:is(#comparison, #experiments) tbody tr:last-child th { border: 0 }
 #replay { padding-inline: 8px; color: var(--color-deep-teal) }
 #archive, #player { margin-top: 16px }
 #archive button { width: 100%; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px }

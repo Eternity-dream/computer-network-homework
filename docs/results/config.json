@@ -1,0 +1,26 @@
+{
+  "system": "Linux",
+  "release": "6.18.58.1-microsoft-standard-WSL2",
+  "architecture": "x86_64",
+  "python": "3.12.16",
+  "code_sha256": "689843692c9658839ff5fbe3550796c5713121dfa8331d39019822dcf67e3207",
+  "cpus": 20,
+  "load_1min": 0.244,
+  "network": {
+    "interface": "127.0.0.1",
+    "group": "239.255.42.99",
+    "port": 42000,
+    "ttl": 0,
+    "tcp_port": 42001
+  },
+  "timing": {
+    "interval": 0.002,
+    "grace": 0.03,
+    "prepare": 10,
+    "feedback": 2,
+    "total": 30,
+    "max_rounds": 20,
+    "batch": 16
+  },
+  "previews": false
+}

@@ -181,6 +181,17 @@
   </div>
   <div id="session" hidden></div>
   <div id="archive" hidden></div>
+  <div id="experiments" hidden>
+    <div class="select">
+      <select id="condition" aria-label="实验条件"></select>
+      <svg><use href="#chevron"/></svg>
+    </div>
+    <table>
+      <thead><tr><th>指标</th><th>普通重传</th><th>IDNC</th></tr></thead>
+      <tbody id="measurements"></tbody>
+    </table>
+    <button id="records">返回历史记录</button>
+  </div>
   <div id="player" hidden>
     <div class="row"><span class="chip" id="step"></span><small class="end" id="sequence"></small></div>
     <h3 id="packet"></h3>

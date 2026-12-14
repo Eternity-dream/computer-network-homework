@@ -124,3 +124,16 @@ def test_s04_comparison_and_history(net, tmp_path):
         finally:
             server.shutdown()
             thread.join()
+
+
+def test_experiment_summary(net, tmp_path):
+    with Console(net, tmp_path, 0) as server:
+        thread = Thread(target=server.serve_forever, args=(0.03,))
+        thread.start()
+        try:
+            result = request(server, "/api/experiments")
+            assert len(result) == 13 and sum(int(row["pairs"]) for row in result) == 107
+            assert request(server, "/api/state")["status"] == "idle"
+        finally:
+            server.shutdown()
+            thread.join()

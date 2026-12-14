@@ -1,5 +1,6 @@
 """本机单窗口控制台。会话独立于浏览器连接运行。"""
 
+import csv
 import json
 import threading
 import webbrowser
@@ -134,6 +135,11 @@ class Handler(BaseHTTPRequestHandler):
             session = session.current
         parts = path.split("/")
         try:
+            if path == "/api/experiments":
+                with (WEB.parent.parent / "docs/results/groups.csv").open(
+                    encoding="utf-8", newline=""
+                ) as stream:
+                    return self.reply(list(csv.DictReader(stream)))
             if path == "/api/history":
                 return self.reply(history(self.server.root))
             if len(parts) == 4 and parts[1:3] == ["api", "history"]:
